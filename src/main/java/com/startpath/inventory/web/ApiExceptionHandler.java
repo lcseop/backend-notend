@@ -1,7 +1,11 @@
 package com.startpath.inventory.web;
 
 import com.startpath.inventory.service.DocumentGenerationException;
+import com.startpath.inventory.service.DuplicateProofException;
+import com.startpath.inventory.service.OcrUnavailableException;
+import com.startpath.inventory.service.QuestVerificationException;
 import org.springframework.context.support.DefaultMessageSourceResolvable;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.*;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
@@ -32,7 +36,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     ResponseEntity<Map<String, String>> uploadTooLarge() {
-        return error(HttpStatus.PAYLOAD_TOO_LARGE, "가져오기 파일은 1MB 이하여야 합니다.");
+        return error(HttpStatus.PAYLOAD_TOO_LARGE, "업로드 파일은 10MB 이하여야 합니다.");
     }
 
     @ExceptionHandler(NoSuchElementException.class)
@@ -49,6 +53,26 @@ public class ApiExceptionHandler {
     @ExceptionHandler(DocumentGenerationException.class)
     ResponseEntity<Map<String, String>> documentGeneration(DocumentGenerationException exception) {
         return error(HttpStatus.INTERNAL_SERVER_ERROR, exception.getMessage());
+    }
+
+    @ExceptionHandler(QuestVerificationException.class)
+    ResponseEntity<Map<String, String>> questRejected(QuestVerificationException exception) {
+        return error(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage());
+    }
+
+    @ExceptionHandler(DuplicateProofException.class)
+    ResponseEntity<Map<String, String>> duplicateProof(DuplicateProofException exception) {
+        return error(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    @ExceptionHandler(OcrUnavailableException.class)
+    ResponseEntity<Map<String, String>> ocrUnavailable(OcrUnavailableException exception) {
+        return error(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<Map<String, String>> conflict() {
+        return error(HttpStatus.CONFLICT, "이미 처리된 요청이거나 중복된 데이터입니다.");
     }
 
     private ResponseEntity<Map<String, String>> error(HttpStatus status, String message) {

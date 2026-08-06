@@ -5,6 +5,7 @@ import com.startpath.inventory.domain.Profile;
 import com.startpath.inventory.repository.MemberRepository;
 import com.startpath.inventory.repository.ProfileRepository;
 import com.startpath.inventory.repository.CoverLetterRepository;
+import com.startpath.inventory.repository.QuestCompletionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,11 +35,13 @@ class ProfileApiIntegrationTests {
     @Autowired MemberRepository members;
     @Autowired ProfileRepository profiles;
     @Autowired CoverLetterRepository coverLetters;
+    @Autowired QuestCompletionRepository questCompletions;
 
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
+        questCompletions.deleteAll();
         coverLetters.deleteAll();
         profiles.deleteAll();
         members.deleteAll();

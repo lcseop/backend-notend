@@ -11,11 +11,15 @@ import java.util.*;
 
 @Service
 public class ProfileService {
-    private final MemberRepository members; private final ProfileRepository profiles;
-    public ProfileService(MemberRepository members, ProfileRepository profiles) { this.members = members; this.profiles = profiles; }
+    private final MemberRepository members; private final ProfileRepository profiles; private final QuestCompletionRepository quests;
+    public ProfileService(MemberRepository members, ProfileRepository profiles, QuestCompletionRepository quests) {
+        this.members = members; this.profiles = profiles; this.quests = quests;
+    }
 
     @Transactional
-    public Optional<ProfileResponse> find(Principal principal) { return profiles.findByMemberId(member(principal).getId()).map(ProfileResponse::from); }
+    public Optional<ProfileResponse> find(Principal principal) {
+        return profiles.findByMemberId(member(principal).getId()).map(this::response);
+    }
 
     @Transactional
     public Profile requireProfile(Principal principal) {
@@ -28,7 +32,8 @@ public class ProfileService {
         Member member = member(principal);
         Optional<Profile> existingProfile = profiles.findByMemberId(member.getId());
         Profile profile = existingProfile.orElseGet(() -> new Profile(member, request.name(), request.characterKey()));
-        profile.update(request.name(), request.characterKey(), request.grade(), request.goals());
+        Integer specLevel = request.items() == null ? request.grade() : calculateSpecLevel(request.items());
+        profile.update(request.name(), request.characterKey(), specLevel, request.goals());
         if (request.items() != null) {
             validateSlots(request.items());
             List<InventoryItem> replacements = request.items().stream()
@@ -43,13 +48,23 @@ public class ProfileService {
             }
             profile.replaceItems(replacements);
         }
-        return ProfileResponse.from(profiles.save(profile));
+        return response(profiles.save(profile));
     }
 
     private void validateSlots(List<ItemRequest> items) {
         if (items.stream().map(ItemRequest::slotOrder).distinct().count() != items.size()) throw new IllegalArgumentException("인벤토리 슬롯 번호가 중복되었습니다.");
         long customCount = items.stream().filter(i -> i.type() == ItemType.CUSTOM).count();
         if (customCount > 5) throw new IllegalArgumentException("커스텀 슬롯은 최대 5개입니다.");
+    }
+
+    private int calculateSpecLevel(List<ItemRequest> items) {
+        long enhancementTotal = items.stream().mapToLong(ItemRequest::enhancement).sum();
+        return (int) Math.min(99, Math.max(1, enhancementTotal + 1));
+    }
+
+    private ProfileResponse response(Profile profile) {
+        int experience = profile.getId() == null ? 0 : quests.totalExperienceByProfileId(profile.getId());
+        return ProfileResponse.from(profile, experience);
     }
 
     private Member member(Principal principal) {
