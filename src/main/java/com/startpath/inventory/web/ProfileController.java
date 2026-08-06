@@ -1,6 +1,6 @@
 package com.startpath.inventory.web;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.startpath.inventory.service.ProfileService;
 import com.startpath.inventory.web.ProfileDtos.*;
 import jakarta.validation.Valid;
