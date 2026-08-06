@@ -5,7 +5,10 @@ RUN mvn -B dependency:go-offline
 COPY src src
 RUN mvn -B package -DskipTests
 FROM eclipse-temurin:21-jre-alpine
-RUN addgroup -S app && adduser -S app -G app
+RUN apk add --no-cache font-noto-cjk \
+    && addgroup -S app \
+    && adduser -S app -G app
+ENV RESUME_FONT_PATH=/usr/share/fonts/noto/NotoSansCJK-Regular.ttc
 USER app
 WORKDIR /app
 COPY --from=build /workspace/target/*.jar app.jar

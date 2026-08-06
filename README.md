@@ -30,4 +30,28 @@ DBeaver 등 호스트 프로그램에서는 PostgreSQL에 `localhost:15432`로 �
 - `GET /api/profile/export.csv` CSV 내보내기
 - `GET /actuator/health` 상태 확인
 
-JSON은 원본 구조를 보존하므로 재가져오기에 적합하고, CSV는 표 계산 프로그램 열람용입니다. PDF/이미지 출력은 브라우저 인쇄 기능으로 확장할 수 있습니다.
+### 자기소개서 문항
+
+- `GET /api/cover-letter` 자기소개서 조회
+- `PUT /api/cover-letter` 자기소개서 제목과 문항별 답변 저장
+
+```json
+{
+  "title": "백엔드 개발자 자기소개서",
+  "sections": [
+    {"prompt": "지원 동기", "content": "지원 동기 내용", "sortOrder": 0},
+    {"prompt": "직무 역량", "content": "직무 역량 내용", "sortOrder": 1}
+  ]
+}
+```
+
+### 문서 다운로드
+
+- `GET /api/documents/resume.pdf`
+- `GET /api/documents/resume.docx`
+- `GET /api/documents/cover-letter.pdf`
+- `GET /api/documents/cover-letter.docx`
+
+이력서는 목표와 장비 슬롯의 표 데이터를 학력, 경력 및 프로젝트, 교육 및 연수, 자격 및 수상, 어학 능력, 기타 경험으로 변환합니다. PDF 생성에는 한글 TTF 또는 TTC 글꼴이 필요합니다. Windows에서는 맑은 고딕을 자동 탐색하고 Docker 이미지에는 Noto CJK 글꼴이 포함됩니다. 별도 글꼴을 사용할 때는 `RESUME_FONT_PATH`를 지정합니다.
+
+JSON은 원본 구조를 보존하므로 재가져오기에 적합하고, CSV는 표 계산 프로그램 열람용입니다.

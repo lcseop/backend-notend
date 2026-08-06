@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import java.nio.charset.StandardCharsets;
 import java.security.Principal;
+import java.util.NoSuchElementException;
 
 @RestController
 @RequestMapping("/api/profile")
@@ -24,12 +25,12 @@ public class ProfileController {
     }
     @GetMapping(value="/export", produces=MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<byte[]> exportJson(Principal principal) throws Exception {
-        ProfileResponse response = service.find(principal).orElseThrow();
+        ProfileResponse response = service.find(principal).orElseThrow(() -> new NoSuchElementException("저장된 프로필이 없습니다."));
         return download(mapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(response), "inventory-resume.json", MediaType.APPLICATION_JSON);
     }
     @GetMapping(value="/export.csv", produces="text/csv")
     public ResponseEntity<byte[]> exportCsv(Principal principal) {
-        ProfileResponse p = service.find(principal).orElseThrow();
+        ProfileResponse p = service.find(principal).orElseThrow(() -> new NoSuchElementException("저장된 프로필이 없습니다."));
         StringBuilder csv = new StringBuilder("slot,type,title,enhancement,content\n");
         p.items().forEach(i -> csv.append(i.slotOrder()).append(',').append(i.type()).append(',').append(escape(i.title())).append(',').append(i.enhancement()).append(',').append(escape(i.content())).append('\n'));
         return download(csv.toString().getBytes(StandardCharsets.UTF_8), "inventory-resume.csv", MediaType.parseMediaType("text/csv;charset=UTF-8"));

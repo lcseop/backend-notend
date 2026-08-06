@@ -4,6 +4,7 @@ import com.startpath.inventory.domain.InventoryItem;
 import com.startpath.inventory.domain.Profile;
 import com.startpath.inventory.repository.MemberRepository;
 import com.startpath.inventory.repository.ProfileRepository;
+import com.startpath.inventory.repository.CoverLetterRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,11 +33,13 @@ class ProfileApiIntegrationTests {
     @Autowired WebApplicationContext context;
     @Autowired MemberRepository members;
     @Autowired ProfileRepository profiles;
+    @Autowired CoverLetterRepository coverLetters;
 
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
+        coverLetters.deleteAll();
         profiles.deleteAll();
         members.deleteAll();
         mvc = webAppContextSetup(context).apply(springSecurity()).build();
@@ -159,6 +162,119 @@ class ProfileApiIntegrationTests {
         assertStableMember("kakao", Map.of("id", 200L, "kakao_account", Map.of("email", "k@example.com")), "id");
         assertStableMember("naver", Map.of("response", Map.of("id", "n-300", "email", "n@example.com")), "response");
         assertThat(members.count()).isEqualTo(3);
+    }
+
+    @Test
+    void unauthenticatedApiRequestReturnsUnauthorizedWithoutLoginRedirect() throws Exception {
+        mvc.perform(get("/api/profile"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.message").value("OAuth 로그인이 필요합니다."));
+    }
+
+    @Test
+    void invalidRequestReturnsReadableBadRequestMessage() throws Exception {
+        OAuth2AuthenticationToken login = oauth("google", Map.of(
+            "sub", "validation-user",
+            "email", "validation@example.com"
+        ), "sub");
+
+        mvc.perform(put("/api/profile")
+                .with(authentication(login))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "name": "",
+                      "characterKey": "character-9",
+                      "grade": 0,
+                      "goals": "",
+                      "items": []
+                    }
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.message").isNotEmpty());
+    }
+
+    @Test
+    void exportWithoutProfileReturnsNotFound() throws Exception {
+        OAuth2AuthenticationToken login = oauth("google", Map.of(
+            "sub", "no-profile-user",
+            "email", "none@example.com"
+        ), "sub");
+
+        mvc.perform(get("/api/profile/export").with(authentication(login)))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.message").value("저장된 프로필이 없습니다."));
+    }
+
+    @Test
+    void coverLetterCanBeSavedAndResumeAndCoverLetterCanBeDownloaded() throws Exception {
+        OAuth2AuthenticationToken login = oauth("google", Map.of(
+            "sub", "document-user",
+            "email", "document@example.com"
+        ), "sub");
+
+        mvc.perform(put("/api/profile")
+                .with(authentication(login))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "name": "문서 테스터",
+                      "characterKey": "character-2",
+                      "grade": 4,
+                      "goals": "[\\\"안정적인 서비스를 만드는 개발자\\\"]",
+                      "items": [{
+                        "type": "EDUCATION",
+                        "title": "학력",
+                        "icon": "weapon",
+                        "enhancement": 1,
+                        "content": "{\\\"version\\\":2,\\\"columns\\\":[{\\\"key\\\":\\\"school\\\",\\\"label\\\":\\\"학교명\\\",\\\"type\\\":\\\"text\\\"}],\\\"rows\\\":[{\\\"school\\\":\\\"테스트대학교\\\"}]}",
+                        "slotOrder": 0
+                      }]
+                    }
+                    """))
+            .andExpect(status().isOk());
+
+        mvc.perform(put("/api/cover-letter")
+                .with(authentication(login))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "title": "백엔드 개발자 자기소개서",
+                      "sections": [
+                        {"prompt":"지원 동기","content":"사용자에게 안정적인 서비스를 제공하고 싶습니다.","sortOrder":0},
+                        {"prompt":"직무 역량","content":"Spring Boot와 PostgreSQL을 활용할 수 있습니다.","sortOrder":1}
+                      ]
+                    }
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.title").value("백엔드 개발자 자기소개서"))
+            .andExpect(jsonPath("$.sections[1].prompt").value("직무 역량"));
+
+        mvc.perform(get("/api/cover-letter").with(authentication(login)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.sections.length()").value(2));
+
+        byte[] resumeDocx = mvc.perform(get("/api/documents/resume.docx").with(authentication(login)))
+            .andExpect(status().isOk())
+            .andExpect(result -> assertThat(result.getResponse().getContentType()).contains("wordprocessingml.document"))
+            .andReturn().getResponse().getContentAsByteArray();
+        assertThat(resumeDocx).startsWith((byte) 0x50, (byte) 0x4b);
+
+        byte[] resumePdf = mvc.perform(get("/api/documents/resume.pdf").with(authentication(login)))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsByteArray();
+        assertThat(new String(resumePdf, 0, 4)).isEqualTo("%PDF");
+
+        byte[] coverLetterDocx = mvc.perform(get("/api/documents/cover-letter.docx").with(authentication(login)))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsByteArray();
+        assertThat(coverLetterDocx).startsWith((byte) 0x50, (byte) 0x4b);
+
+        byte[] coverLetterPdf = mvc.perform(get("/api/documents/cover-letter.pdf").with(authentication(login)))
+            .andExpect(status().isOk())
+            .andExpect(result -> assertThat(result.getResponse().getContentType()).isEqualTo("application/pdf"))
+            .andReturn().getResponse().getContentAsByteArray();
+        assertThat(new String(coverLetterPdf, 0, 4)).isEqualTo("%PDF");
     }
 
     private void assertStableMember(String provider, Map<String, Object> attributes, String nameKey) throws Exception {

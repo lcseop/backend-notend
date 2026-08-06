@@ -13,7 +13,7 @@ public class Profile {
     @Column(nullable = false, length = 30) private String name;
     @Column(nullable = false, length = 30) private String characterKey;
     @Column(nullable = false) private int grade = 1;
-    @Column(length = 500) private String goals = "";
+    @Column(columnDefinition = "text") private String goals = "";
     @Column(nullable = false) private Instant updatedAt = Instant.now();
     @OneToMany(mappedBy = "profile", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("slotOrder asc") private List<InventoryItem> items = new ArrayList<>();
