@@ -17,6 +17,8 @@
 3. `docker compose up --build`
 4. `http://localhost:8080` 접속
 
+DBeaver 등 호스트 프로그램에서는 PostgreSQL에 `localhost:15432`로 접속합니다.
+
 운영 환경에서는 `DATABASE_*`와 OAuth 키를 AWS Secrets Manager에서 ECS 환경변수로 주입하고, ALB의 HTTPS 주소를 OAuth 콜백으로 등록하세요.
 
 ## 주요 API
