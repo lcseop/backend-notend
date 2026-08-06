@@ -101,6 +101,7 @@
       <a class="mini-logo" href="/">자소서 <em>키우기</em></a>
       <nav id="skill-bar" class="skill-bar" aria-label="캐릭터 전투 스킬"></nav>
       <div class="header-actions">
+        <button id="guide-replay" class="guide-replay" type="button">이용 가이드</button>
         <span class="save-state" id="save-state">모험 기록이 안전해요</span>
         <a class="logout" href="/logout">로그아웃</a>
       </div>
@@ -144,14 +145,39 @@
         <div id="inventory" class="inventory"></div>
         <div class="actions">
           <div class="save-export">
-            <button id="export-toggle" class="save-button" type="button" aria-expanded="false" aria-haspopup="menu">파일로 저장</button>
-            <div class="export-popover" role="menu" aria-label="파일 저장 형식 선택">
-              <button id="export-txt" type="button" title="읽기 쉬운 텍스트 이력서로 저장">TXT 저장</button>
-              <button id="export-pdf" type="button" title="인쇄 창에서 PDF로 저장">PDF 저장</button>
+            <button id="export-toggle" class="save-button" type="button" aria-expanded="false" aria-haspopup="menu">문서 만들기</button>
+            <div class="export-popover document-kind-popover" role="menu" aria-label="만들 문서 선택">
+              <button id="open-resume-export" type="button"><b>이력서</b><small>장비 기록으로 만들기</small></button>
+              <button id="open-cover-letter" type="button"><b>자기소개서</b><small>문항별로 작성하기</small></button>
             </div>
           </div>
         </div>
       </section>
+      </section>
+    </div>
+  </section>
+
+  <section id="cover-letter" class="screen cover-letter-screen hidden">
+    <header class="cover-letter-header">
+      <button id="cover-back" class="cover-back" type="button">← 모험으로</button>
+      <div class="cover-heading"><span>COVER LETTER</span><strong>자기소개서 작성</strong></div>
+      <div class="cover-header-actions">
+        <span id="cover-save-state" class="cover-save-state">불러오는 중...</span>
+        <button class="cover-download" data-cover-format="pdf" type="button">PDF</button>
+        <button class="cover-download" data-cover-format="docx" type="button">Word</button>
+      </div>
+    </header>
+    <div class="cover-letter-workspace">
+      <section class="cover-title-card">
+        <div><span>DOCUMENT TITLE</span><p>지원하는 회사와 직무에 맞는 제목을 적어주세요.</p></div>
+        <input id="cover-title" maxlength="100" value="자기소개서" aria-label="자기소개서 제목">
+      </section>
+      <section class="cover-section-panel" aria-labelledby="cover-section-title">
+        <div class="cover-section-toolbar">
+          <div><span>QUESTIONS</span><h2 id="cover-section-title">자기소개서 문항</h2><p>문항을 끌거나 화살표를 눌러 순서를 바꿀 수 있어요.</p></div>
+          <button id="add-cover-section" type="button">＋ 문항 추가</button>
+        </div>
+        <div id="cover-section-list" class="cover-section-list"></div>
       </section>
     </div>
   </section>
@@ -177,6 +203,18 @@
   </form>
 </dialog>
 
+<dialog id="document-export-dialog" class="document-export-dialog">
+  <form method="dialog" class="document-export-form">
+    <div class="document-export-head"><div><span>DOCUMENT EXPORT</span><h2>이력서 저장</h2></div><button class="dialog-close" value="cancel" aria-label="문서 저장 창 닫기">×</button></div>
+    <p id="document-export-description">작성한 장비 기록을 정돈된 이력서 양식으로 만들어요.</p>
+    <div class="document-format-options">
+      <button type="button" data-resume-format="pdf"><b>PDF</b><span>제출용 문서</span></button>
+      <button type="button" data-resume-format="docx"><b>Word</b><span>수정 가능한 문서</span></button>
+    </div>
+    <p id="document-export-status" class="document-export-status" role="status"></p>
+  </form>
+</dialog>
+
 <dialog id="icon-editor" class="icon-dialog">
   <form method="dialog" class="icon-form">
     <div class="icon-dialog-head"><b>아이콘 선택</b><button class="dialog-close" value="cancel" aria-label="아이콘 선택 닫기">×</button></div>
@@ -195,8 +233,24 @@
 </dialog>
 
 <div id="equipment-tooltip" class="equipment-tooltip" role="tooltip" aria-hidden="true"></div>
-<section id="print-resume" class="print-resume" aria-hidden="true"></section>
-
+<div id="onboarding-guide" class="onboarding-guide hidden" role="dialog" aria-modal="true" aria-labelledby="guide-title" aria-describedby="guide-description">
+  <div class="guide-dimmer" aria-hidden="true"></div>
+  <section id="guide-card" class="guide-card">
+    <div class="guide-progress"><span id="guide-step-label">1 / 6</span><i><b id="guide-progress-bar"></b></i></div>
+    <div class="guide-copy">
+      <span id="guide-icon" class="guide-icon" aria-hidden="true">🎒</span>
+      <div><small>START GUIDE</small><h2 id="guide-title">장비창부터 시작해요</h2></div>
+    </div>
+    <p id="guide-description"></p>
+    <p id="guide-tip" class="guide-tip"></p>
+    <div class="guide-actions">
+      <button id="guide-skip" class="guide-skip" type="button">건너뛰기</button>
+      <span></span>
+      <button id="guide-prev" class="guide-prev" type="button">이전</button>
+      <button id="guide-next" class="guide-next" type="button">다음</button>
+    </div>
+  </section>
+</div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="/app.js"></script>
 </body>

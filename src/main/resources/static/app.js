@@ -79,6 +79,11 @@ const characterSkills = {
     { level: 15, name: '올라운드 브레스', damage: 66, color: '#e993ff', effect: 'stun', description: '모든 역량을 모아 적의 행동을 잠시 멈춰요.' }
   ]
 }
+const enemyTypes = [
+  { key: 'shadow', name: '그림자 방해꾼', asset: '/assets/enemy.png', hpMin: .88, hpMax: 1.12, damageMin: 10, damageMax: 15, attackEvery: 3200 },
+  { key: 'fire', name: '불꽃 심술이', asset: '/assets/enemy-fire.png', hpMin: 1.02, hpMax: 1.28, damageMin: 13, damageMax: 18, attackEvery: 2900 },
+  { key: 'storm', name: '폭풍 딱정벌레', asset: '/assets/enemy-storm.png', hpMin: 1.18, hpMax: 1.48, damageMin: 16, damageMax: 22, attackEvery: 2650 }
+]
 const inputTypes = [
   ['text', '짧은 글'], ['textarea', '긴 글'], ['date', '날짜'], ['number', '숫자'], ['url', '링크']
 ]
@@ -106,6 +111,8 @@ let enemyAttackTimer
 let battleCleanupTimer
 let lastBasicAttack = 0
 let battleHeroHp = 100
+let currentEnemy = enemyTypes[0]
+let lastEnemyKey = ''
 let enemyStunnedUntil = 0
 let autoSkillTimers = []
 let basicAttackQueue = 0
@@ -123,6 +130,61 @@ let autoSavePending = false
 let iconPickerPage = 0
 let authNavigationLocked = false
 let combatNumberSequence = 0
+let coverLetter = { title: '자기소개서', sections: [] }
+let coverLetterLoaded = false
+let coverLetterDirty = false
+let coverSaveTimer
+let coverSavePromise = null
+let draggedCoverSection = -1
+let guideStep = 0
+let guideSessionStarted = false
+let guideReturnFocus = null
+
+const mainGuideSteps = [
+  {
+    selector: '.inventory-panel',
+    icon: '🎒',
+    title: '장비창부터 시작해요',
+    description: '학력, 경력, 연수, 자격증, 어학과 나만의 경험이 모두 장비가 돼요.',
+    tip: '아직 기록하지 않은 장비에는 노란 느낌표가 표시돼요.'
+  },
+  {
+    selector: '.slot-wrap:first-child',
+    icon: '✍️',
+    title: '장비를 눌러 스펙을 기록해요',
+    description: '장비 버튼을 누르면 항목별 입력 창이 열려요. 스펙을 한 줄씩 작성하고 표 저장하기를 누르면 자동 저장돼요.',
+    tip: '장비에 마우스를 올리면 저장한 내용을 표로 빠르게 확인할 수 있어요.'
+  },
+  {
+    selector: '.status-card',
+    icon: '⭐',
+    title: '기록한 만큼 레벨이 올라요',
+    description: '저장된 스펙 한 줄이 경험치 1개로 계산돼요. 스펙이 쌓일수록 캐릭터 레벨도 자동으로 성장해요.',
+    tip: '레벨은 직접 수정하지 않아도 장비 기록에 맞춰 계산돼요.'
+  },
+  {
+    selector: '#skill-bar',
+    icon: '✨',
+    title: '레벨을 올려 스킬을 해금해요',
+    description: '레벨 5, 10, 15마다 캐릭터 전용 스킬이 차례로 열리고 전투에서 자동으로 사용돼요.',
+    tip: '레벨 20부터는 해금된 스킬의 효과가 한층 더 강해져요.'
+  },
+  {
+    selector: '.goal-bubble.add-goal',
+    fallbackSelector: '#goal-cloud',
+    icon: '🎯',
+    title: '다음 목표도 정해 보세요',
+    description: '목표 추가 버튼으로 앞으로 이루고 싶은 일을 최대 6개까지 캐릭터의 생각 말풍선에 담을 수 있어요.',
+    tip: '모바일에서는 플레이 화면을 가리지 않도록 목표 말풍선이 숨겨질 수 있어요.'
+  },
+  {
+    selector: '#export-toggle',
+    icon: '📄',
+    title: '마지막에는 문서로 완성해요',
+    description: '쌓아 둔 경험은 이력서로 내려받고, 자기소개서는 문항을 직접 작성해 PDF 또는 Word로 만들 수 있어요.',
+    tip: '문서를 내려받기 직전에 최신 내용이 한 번 더 자동 저장돼요.'
+  }
+]
 
 function setAuthBusy(busy, message = '') {
   document.body.classList.toggle('auth-redirecting', busy)
@@ -371,7 +433,130 @@ function renderMain(entering = false) {
     }, { passive: false })
   })
   scheduleBattle()
+  window.setTimeout(maybeStartMainGuide, entering ? 1100 : 650)
 }
+
+function guideStorageKey() {
+  return `resume-main-guide-v1:${profile?.id ?? profile?.name ?? 'guest'}`
+}
+
+function maybeStartMainGuide() {
+  if (guideSessionStarted || !$('#main') || $('#main').classList.contains('hidden')) return
+  const forceGuide = new URLSearchParams(window.location.search).get('guide') === '1'
+  if (!forceGuide && window.localStorage.getItem(guideStorageKey()) === 'done') return
+  guideSessionStarted = true
+  startMainGuide()
+}
+
+function startMainGuide() {
+  if (!profile || $('#main').classList.contains('hidden')) return
+  guideReturnFocus = document.activeElement
+  guideStep = 0
+  stopBattleLoop()
+  document.body.classList.add('guide-active')
+  $('#onboarding-guide').classList.remove('hidden')
+  renderMainGuideStep()
+}
+
+function resolveGuideTarget(step) {
+  let target = document.querySelector(step.selector)
+  if ((!target || target.getClientRects().length === 0) && step.fallbackSelector) target = document.querySelector(step.fallbackSelector)
+  return target?.getClientRects().length ? target : null
+}
+
+function renderMainGuideStep() {
+  document.querySelectorAll('.guide-focus').forEach((element) => element.classList.remove('guide-focus'))
+  const step = mainGuideSteps[guideStep]
+  const target = resolveGuideTarget(step)
+  target?.classList.add('guide-focus')
+  $('#guide-step-label').textContent = `${guideStep + 1} / ${mainGuideSteps.length}`
+  $('#guide-progress-bar').style.width = `${((guideStep + 1) / mainGuideSteps.length) * 100}%`
+  $('#guide-icon').textContent = step.icon
+  $('#guide-title').textContent = step.title
+  $('#guide-description').textContent = step.description
+  $('#guide-tip').textContent = step.tip
+  $('#guide-prev').disabled = guideStep === 0
+  $('#guide-next').textContent = guideStep === mainGuideSteps.length - 1 ? '모험 시작' : '다음'
+  window.requestAnimationFrame(() => positionGuideCard(target))
+  $('#guide-next').focus({ preventScroll: true })
+}
+
+function positionGuideCard(target) {
+  const card = $('#guide-card')
+  card.style.left = ''
+  card.style.right = ''
+  card.style.top = ''
+  card.style.bottom = ''
+  card.classList.remove('guide-card-left', 'guide-card-right', 'guide-card-top', 'guide-card-bottom', 'guide-card-center')
+  if (!target || window.innerWidth <= 680) {
+    card.classList.add('guide-card-center')
+    return
+  }
+  const rect = target.getBoundingClientRect()
+  const cardRect = card.getBoundingClientRect()
+  const gap = 18
+  const margin = 16
+  const clampLeft = (value) => Math.max(margin, Math.min(window.innerWidth - cardRect.width - margin, value))
+  if (window.innerWidth - rect.right >= cardRect.width + gap) {
+    card.style.left = `${rect.right + gap}px`
+    card.style.top = `${Math.max(margin, Math.min(window.innerHeight - cardRect.height - margin, rect.top + rect.height / 2 - cardRect.height / 2))}px`
+    card.classList.add('guide-card-right')
+  } else if (rect.left >= cardRect.width + gap) {
+    card.style.left = `${rect.left - cardRect.width - gap}px`
+    card.style.top = `${Math.max(margin, Math.min(window.innerHeight - cardRect.height - margin, rect.top + rect.height / 2 - cardRect.height / 2))}px`
+    card.classList.add('guide-card-left')
+  } else if (window.innerHeight - rect.bottom >= cardRect.height + gap) {
+    card.style.left = `${clampLeft(rect.left + rect.width / 2 - cardRect.width / 2)}px`
+    card.style.top = `${rect.bottom + gap}px`
+    card.classList.add('guide-card-bottom')
+  } else if (rect.top >= cardRect.height + gap) {
+    card.style.left = `${clampLeft(rect.left + rect.width / 2 - cardRect.width / 2)}px`
+    card.style.top = `${rect.top - cardRect.height - gap}px`
+    card.classList.add('guide-card-top')
+  } else {
+    card.classList.add('guide-card-center')
+  }
+}
+
+function closeMainGuide(completed = true) {
+  document.querySelectorAll('.guide-focus').forEach((element) => element.classList.remove('guide-focus'))
+  $('#onboarding-guide').classList.add('hidden')
+  document.body.classList.remove('guide-active')
+  if (completed) window.localStorage.setItem(guideStorageKey(), 'done')
+  guideReturnFocus?.focus?.({ preventScroll: true })
+  scheduleBattle()
+}
+
+$('#guide-next').addEventListener('click', () => {
+  if (guideStep >= mainGuideSteps.length - 1) return closeMainGuide(true)
+  guideStep += 1
+  renderMainGuideStep()
+})
+
+$('#guide-prev').addEventListener('click', () => {
+  if (guideStep <= 0) return
+  guideStep -= 1
+  renderMainGuideStep()
+})
+
+$('#guide-skip').addEventListener('click', () => closeMainGuide(true))
+$('#guide-replay').addEventListener('click', () => {
+  guideSessionStarted = true
+  startMainGuide()
+})
+
+window.addEventListener('resize', () => {
+  if ($('#onboarding-guide').classList.contains('hidden')) return
+  positionGuideCard(resolveGuideTarget(mainGuideSteps[guideStep]))
+})
+
+document.addEventListener('keydown', (event) => {
+  if ($('#onboarding-guide').classList.contains('hidden')) return
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    closeMainGuide(true)
+  }
+})
 
 function markDirty() {
   profile.goals = JSON.stringify(goals)
@@ -704,62 +889,17 @@ async function saveProfile() {
   profile = await response.json()
 }
 
-$('#export-txt').addEventListener('click', () => {
-  const blob = new Blob(['\ufeff', buildResumeText()], { type: 'text/plain;charset=utf-8' })
-  downloadBlob(blob, `${safeFilename(profile.name)}-이력서.txt`)
-  notify('읽기 쉬운 TXT 이력서를 저장했어요.')
+$('#open-resume-export').addEventListener('click', () => {
   closeExportMenu()
+  const hasResumeContent = profile.items.some((item) => filledRows(parseTable(item)).length)
+  $('#document-export-status').textContent = hasResumeContent ? '' : '작성된 장비 기록이 없어요. 장비에 스펙을 추가한 뒤 저장해 주세요.'
+  $('#document-export-dialog').showModal()
 })
 
-$('#export-pdf').addEventListener('click', () => {
-  buildPrintResume()
-  notify('인쇄 창에서 대상을 “PDF로 저장”으로 선택하세요.')
-  window.setTimeout(() => window.print(), 120)
+$('#open-cover-letter').addEventListener('click', async () => {
   closeExportMenu()
+  await openCoverLetterScreen()
 })
-
-function buildResumeText() {
-  const lines = [cleanTextCell(profile.name), '경력 · 경험 이력서', '='.repeat(62), '']
-  if (goals.length) {
-    lines.push('핵심 역량 및 목표')
-    goals.forEach((goal) => lines.push(`- ${cleanTextCell(goal)}`))
-    lines.push('')
-  }
-  resumeSections().forEach(({ title, table, rows }) => {
-    lines.push(title, '-'.repeat(62))
-    rows.forEach((row, rowIndex) => {
-      const values = table.columns
-        .map((column) => [column.label, cleanTextCell(row[column.key])])
-        .filter(([, value]) => value)
-      lines.push(`${rowIndex + 1}. ${values.slice(0, 2).map(([, value]) => value).join(' | ')}`)
-      values.slice(2).forEach(([label, value]) => lines.push(`   ${label}: ${value}`))
-      lines.push('')
-    })
-  })
-  return lines.join('\n').trimEnd()
-}
-
-function resumeSections() {
-  const order = { CAREER: 0, EDUCATION: 1, TRAINING: 2, CERTIFICATE: 3, LANGUAGE: 4, CUSTOM: 5 }
-  const labels = { CAREER: '경력 및 경험', EDUCATION: '학력', TRAINING: '교육 및 연수', CERTIFICATE: '자격증', LANGUAGE: '어학', CUSTOM: '기타 경험' }
-  return profile.items
-    .map((item) => {
-      const table = parseTable(item)
-      const rows = filledRows(table).sort((a, b) => resumeDateValue(b) - resumeDateValue(a))
-      return { item, table, rows, title: item.type === 'CUSTOM' ? cleanTextCell(item.title) : labels[item.type] }
-    })
-    .filter((section) => section.rows.length)
-    .sort((a, b) => (order[a.item.type] ?? 9) - (order[b.item.type] ?? 9) || a.item.slotOrder - b.item.slotOrder)
-}
-
-function resumeDateValue(row) {
-  const value = row.endDate || row.acquiredDate || row.graduateYear || row.startDate || row.startYear || ''
-  return Number(String(value).replace(/\D/g, '').padEnd(8, '0')) || 0
-}
-
-function cleanTextCell(value) {
-  return String(value ?? '').replace(/[\t\r\n]+/g, ' ').trim()
-}
 
 function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob)
@@ -773,18 +913,278 @@ function downloadBlob(blob, filename) {
 }
 
 function safeFilename(value) {
-  return String(value || '모험가').replace(/[\\/:*?"<>|]/g, '-').trim()
+  return String(value || '문서').replace(/[\\/:*?"<>|]/g, '-').trim() || '문서'
 }
 
-function buildPrintResume() {
-  const sections = resumeSections().map(({ title, table, rows }) => `<section class="resume-section"><h2>${escapeHtml(title)}</h2>${rows.map((row) => {
-    const values = table.columns.map((column) => [column.label, cleanTextCell(row[column.key])]).filter(([, value]) => value)
-    const heading = values.slice(0, 2).map(([, value]) => escapeHtml(value)).join(' <span>·</span> ')
-    return `<article class="resume-entry"><h3>${heading}</h3><dl>${values.slice(2).map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}</dl></article>`
-  }).join('')}</section>`).join('')
-  const summary = goals.length ? `<section class="resume-section resume-summary"><h2>핵심 역량 및 목표</h2><ul>${goals.map((goal) => `<li>${escapeHtml(goal)}</li>`).join('')}</ul></section>` : ''
-  $('#print-resume').innerHTML = `<header><p>RESUME</p><h1>${escapeHtml(profile.name)}</h1><strong>경력 · 경험 이력서</strong></header>${summary}${sections}<footer>작성일 ${new Date().toLocaleDateString('ko-KR')}</footer>`
+function emptyCoverLetter() {
+  return { title: '자기소개서', sections: [] }
 }
+
+function normalizeCoverLetter(data) {
+  return {
+    id: data?.id ?? null,
+    title: String(data?.title || '자기소개서').slice(0, 100),
+    updatedAt: data?.updatedAt || null,
+    sections: Array.isArray(data?.sections)
+      ? data.sections.slice(0, 20).sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)).map((section, index) => ({
+        id: section.id ?? null,
+        prompt: String(section.prompt || '').slice(0, 200),
+        content: String(section.content || '').slice(0, 20000),
+        sortOrder: index
+      }))
+      : []
+  }
+}
+
+async function openCoverLetterScreen() {
+  show('#cover-letter')
+  $('#cover-save-state').textContent = '불러오는 중...'
+  $('#cover-section-list').innerHTML = '<div class="cover-loading">자기소개서를 불러오고 있어요...</div>'
+  if (coverLetterLoaded) {
+    renderCoverLetter()
+    return
+  }
+  try {
+    if (isPreview) {
+      const previewData = window.localStorage.getItem('resume-preview-cover-letter')
+      coverLetter = previewData ? normalizeCoverLetter(JSON.parse(previewData)) : emptyCoverLetter()
+    } else {
+      const response = await fetch('/api/cover-letter')
+      if (response.status === 404) coverLetter = emptyCoverLetter()
+      else {
+        if (!response.ok) throw new Error(await apiErrorMessage(response, '자기소개서를 불러오지 못했어요.'))
+        coverLetter = normalizeCoverLetter(await response.json())
+      }
+    }
+    coverLetterLoaded = true
+    coverLetterDirty = false
+    renderCoverLetter()
+  } catch (error) {
+    coverLetter = emptyCoverLetter()
+    renderCoverLetter()
+    $('#cover-save-state').textContent = '불러오기 실패'
+    notify(error.message)
+  }
+}
+
+function renderCoverLetter() {
+  $('#cover-title').value = coverLetter.title
+  const list = $('#cover-section-list')
+  list.innerHTML = coverLetter.sections.length
+    ? coverLetter.sections.map((section, index) => `<article class="cover-question-card" data-cover-index="${index}" draggable="true">
+      <header>
+        <span class="cover-drag" title="끌어서 순서 변경">⠿</span>
+        <b>문항 ${index + 1}</b>
+        <div class="cover-order-actions">
+          <button type="button" data-cover-move="-1" ${index === 0 ? 'disabled' : ''} aria-label="문항 ${index + 1} 위로 이동">↑</button>
+          <button type="button" data-cover-move="1" ${index === coverLetter.sections.length - 1 ? 'disabled' : ''} aria-label="문항 ${index + 1} 아래로 이동">↓</button>
+          <button type="button" class="cover-delete" aria-label="문항 ${index + 1} 삭제">삭제</button>
+        </div>
+      </header>
+      <label class="cover-prompt-field"><span>문항 제목 <small>${section.prompt.length}/200</small></span><input data-cover-field="prompt" maxlength="200" value="${escapeHtml(section.prompt)}" placeholder="예: 지원 동기와 입사 후 포부를 작성해 주세요."></label>
+      <label class="cover-content-field"><span>답변 <small>${section.content.length.toLocaleString()}/20,000</small></span><textarea data-cover-field="content" maxlength="20000" placeholder="경험과 결과가 구체적으로 드러나도록 작성해 보세요.">${escapeHtml(section.content)}</textarea></label>
+    </article>`).join('')
+    : `<div class="cover-empty"><span>＋</span><b>아직 작성한 문항이 없어요</b><p>문항 추가를 눌러 첫 번째 자기소개서 답변을 시작해 보세요.</p></div>`
+
+  list.querySelectorAll('.cover-question-card').forEach((card) => {
+    const index = Number(card.dataset.coverIndex)
+    card.querySelectorAll('[data-cover-field]').forEach((field) => field.addEventListener('input', (event) => {
+      coverLetter.sections[index][event.target.dataset.coverField] = event.target.value
+      const counter = event.target.closest('label').querySelector('small')
+      counter.textContent = event.target.dataset.coverField === 'content'
+        ? `${event.target.value.length.toLocaleString()}/20,000`
+        : `${event.target.value.length}/200`
+      markCoverLetterDirty()
+    }))
+    card.querySelectorAll('[data-cover-move]').forEach((button) => button.addEventListener('click', () => moveCoverSection(index, Number(button.dataset.coverMove))))
+    card.querySelector('.cover-delete').addEventListener('click', () => {
+      coverLetter.sections.splice(index, 1)
+      renderCoverLetter()
+      markCoverLetterDirty()
+      notify('자기소개서 문항을 삭제했어요.')
+    })
+    card.addEventListener('dragstart', (event) => {
+      draggedCoverSection = index
+      card.classList.add('is-dragging')
+      event.dataTransfer?.setData('text/plain', String(index))
+    })
+    card.addEventListener('dragend', () => {
+      draggedCoverSection = -1
+      card.classList.remove('is-dragging')
+    })
+    card.addEventListener('dragover', (event) => event.preventDefault())
+    card.addEventListener('drop', (event) => {
+      event.preventDefault()
+      if (draggedCoverSection < 0 || draggedCoverSection === index) return
+      const [section] = coverLetter.sections.splice(draggedCoverSection, 1)
+      coverLetter.sections.splice(index, 0, section)
+      draggedCoverSection = -1
+      renderCoverLetter()
+      markCoverLetterDirty()
+    })
+  })
+  $('#cover-save-state').textContent = coverLetterDirty ? '자동 저장 대기 중' : coverLetter.updatedAt ? '저장 완료' : '새 자기소개서'
+}
+
+function moveCoverSection(index, direction) {
+  const target = index + direction
+  if (target < 0 || target >= coverLetter.sections.length) return
+  const [section] = coverLetter.sections.splice(index, 1)
+  coverLetter.sections.splice(target, 0, section)
+  renderCoverLetter()
+  markCoverLetterDirty()
+}
+
+function coverValidationMessage(forDownload = false) {
+  if (!coverLetter.title.trim()) return '자기소개서 제목을 입력해 주세요.'
+  if (coverLetter.sections.some((section) => !section.prompt.trim())) return '비어 있는 문항 제목을 입력해 주세요.'
+  if (forDownload && !coverLetter.sections.length) return '저장할 자기소개서 문항이 없어요.'
+  if (forDownload && !coverLetter.sections.some((section) => section.content.trim())) return '자기소개서 답변을 하나 이상 작성해 주세요.'
+  return ''
+}
+
+function coverLetterPayload() {
+  return {
+    title: coverLetter.title.trim(),
+    sections: coverLetter.sections.map((section, index) => ({
+      prompt: section.prompt.trim(),
+      content: section.content,
+      sortOrder: index
+    }))
+  }
+}
+
+function markCoverLetterDirty() {
+  coverLetterDirty = true
+  window.clearTimeout(coverSaveTimer)
+  const validation = coverValidationMessage(false)
+  $('#cover-save-state').textContent = validation || '자동 저장 대기 중'
+  if (!validation) coverSaveTimer = window.setTimeout(() => flushCoverLetterSave(), 700)
+}
+
+async function flushCoverLetterSave({ forDownload = false } = {}) {
+  window.clearTimeout(coverSaveTimer)
+  const validation = coverValidationMessage(forDownload)
+  if (validation) {
+    $('#cover-save-state').textContent = validation
+    if (forDownload) notify(validation)
+    return false
+  }
+  if (coverSavePromise) {
+    try { await coverSavePromise } catch (_) {}
+    return coverLetterDirty ? flushCoverLetterSave({ forDownload }) : true
+  }
+  if (!coverLetterDirty && coverLetter.updatedAt) return true
+  const payload = coverLetterPayload()
+  const snapshot = JSON.stringify(payload)
+  $('#cover-save-state').textContent = '자동 저장 중...'
+  coverSavePromise = (async () => {
+    if (isPreview) {
+      window.localStorage.setItem('resume-preview-cover-letter', snapshot)
+      return { ...payload, updatedAt: new Date().toISOString() }
+    }
+    const response = await fetch('/api/cover-letter', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: snapshot
+    })
+    if (!response.ok) throw new Error(await apiErrorMessage(response, '자기소개서를 저장하지 못했어요.'))
+    return response.json()
+  })()
+  try {
+    const saved = await coverSavePromise
+    if (JSON.stringify(coverLetterPayload()) === snapshot) {
+      coverLetter = normalizeCoverLetter(saved)
+      coverLetterDirty = false
+      $('#cover-save-state').textContent = '입력 즉시 저장됨'
+    } else {
+      coverLetterDirty = true
+      markCoverLetterDirty()
+    }
+    return true
+  } catch (error) {
+    coverLetterDirty = true
+    $('#cover-save-state').textContent = '자동 저장 실패'
+    notify(error.message)
+    return false
+  } finally {
+    coverSavePromise = null
+  }
+}
+
+async function flushProfileBeforeDownload() {
+  window.clearTimeout(autoSaveTimer)
+  while (autoSaveInFlight) await new Promise((resolve) => window.setTimeout(resolve, 60))
+  await saveProfile()
+  $('#save-state').textContent = '입력 즉시 저장됨'
+}
+
+async function apiErrorMessage(response, fallback) {
+  const body = await response.json().catch(() => ({}))
+  if (response.status === 401) return '로그인이 만료되었습니다. 다시 로그인해 주세요.'
+  if (response.status === 404) return body.message || '저장된 문서 내용을 찾을 수 없어요.'
+  if (response.status >= 500) return body.message || '서버에서 문서를 만들지 못했어요. 잠시 후 다시 시도해 주세요.'
+  return body.message || fallback
+}
+
+async function downloadGeneratedDocument(kind, format, button) {
+  const isCoverLetter = kind === 'cover-letter'
+  const hasResumeContent = profile.items.some((item) => filledRows(parseTable(item)).length)
+  if (!isCoverLetter && !hasResumeContent) {
+    const message = '작성된 장비 기록이 없어 이력서를 만들 수 없어요.'
+    $('#document-export-status').textContent = message
+    notify(message)
+    return
+  }
+  const originalText = button.textContent
+  button.disabled = true
+  button.textContent = '준비 중...'
+  try {
+    if (isPreview) throw new Error('미리보기에서는 서버 문서를 다운로드할 수 없어요. 로그인 후 이용해 주세요.')
+    if (isCoverLetter) {
+      const saved = await flushCoverLetterSave({ forDownload: true })
+      if (!saved) return
+    } else await flushProfileBeforeDownload()
+    const response = await fetch(`/api/documents/${kind}.${format}`)
+    if (!response.ok) throw new Error(await apiErrorMessage(response, '문서를 다운로드하지 못했어요.'))
+    const blob = await response.blob()
+    if (!blob.size) throw new Error('다운로드한 문서가 비어 있어요. 다시 시도해 주세요.')
+    const baseName = isCoverLetter ? coverLetter.title : `${profile.name}-이력서`
+    downloadBlob(blob, `${safeFilename(baseName)}.${format}`)
+    notify(`${format === 'pdf' ? 'PDF' : 'Word'} 문서를 저장했어요.`)
+    if (!isCoverLetter) $('#document-export-dialog').close()
+  } catch (error) {
+    const target = isCoverLetter ? $('#cover-save-state') : $('#document-export-status')
+    target.textContent = error.message
+    notify(error.message)
+  } finally {
+    button.disabled = false
+    button.textContent = originalText
+  }
+}
+
+$('#cover-title').addEventListener('input', (event) => {
+  coverLetter.title = event.target.value
+  markCoverLetterDirty()
+})
+
+$('#add-cover-section').addEventListener('click', () => {
+  if (coverLetter.sections.length >= 20) return notify('자기소개서 문항은 최대 20개까지 추가할 수 있어요.')
+  coverLetter.sections.push({ prompt: '', content: '', sortOrder: coverLetter.sections.length })
+  renderCoverLetter()
+  markCoverLetterDirty()
+  window.setTimeout(() => $('#cover-section-list .cover-question-card:last-child input')?.focus(), 0)
+})
+
+$('#cover-back').addEventListener('click', async () => {
+  if (coverLetterDirty && !coverValidationMessage(false)) await flushCoverLetterSave()
+  battling = false
+  $('#main').classList.remove('battle-warning', 'battle-mode', 'battle-victory', 'battle-defeat', 'battle-guide-hidden', 'skill-cast', 'skill-enhanced', 'enemy-stunned', 'hero-attacks', 'enemy-attacks', 'enemy-hit', 'basic-strike', 'basic-strike-1', 'basic-strike-2', 'basic-strike-3')
+  renderMain()
+})
+
+document.querySelectorAll('[data-resume-format]').forEach((button) => button.addEventListener('click', () => downloadGeneratedDocument('resume', button.dataset.resumeFormat, button)))
+document.querySelectorAll('[data-cover-format]').forEach((button) => button.addEventListener('click', () => downloadGeneratedDocument('cover-letter', button.dataset.coverFormat, button)))
 
 function scheduleBattle() {
   if (battleTimer || battling || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -821,7 +1221,12 @@ function startBattle() {
   const speech = $('#speech')
   const level = Number(profile.grade || 1)
   const enemyTier = Math.floor(Math.max(0, level) / 5)
-  enemyMaxHp = 150 + level * 20 + enemyTier * 75
+  const enemyPool = enemyTypes.filter((enemy) => enemy.key !== lastEnemyKey)
+  currentEnemy = enemyPool[Math.floor(Math.random() * enemyPool.length)] || enemyTypes[0]
+  lastEnemyKey = currentEnemy.key
+  const baseHp = 135 + level * 18 + enemyTier * 65
+  const hpMultiplier = currentEnemy.hpMin + Math.random() * (currentEnemy.hpMax - currentEnemy.hpMin)
+  enemyMaxHp = Math.round(baseHp * hpMultiplier)
   enemyHp = enemyMaxHp
   battleHeroHp = 100
   enemyStunnedUntil = 0
@@ -831,10 +1236,16 @@ function startBattle() {
   lastBasicAttack = 0
   $('#hero-hp').style.width = '100%'
   $('#enemy-hp').style.width = '100%'
-  main.classList.remove('battle-guide-hidden')
+  const enemyFighter = $('.enemy-fighter')
+  enemyFighter.dataset.enemy = currentEnemy.key
+  enemyFighter.querySelector('.battle-name').textContent = currentEnemy.name
+  const enemyImage = enemyFighter.querySelector('.enemy-character')
+  enemyImage.src = currentEnemy.asset
+  enemyImage.alt = currentEnemy.name
+  main.classList.remove('battle-guide-hidden', 'battle-victory', 'battle-defeat')
   $('#battle-guide').textContent = '준비! 스페이스바 또는 몬스터를 눌러 공격하세요.'
   main.classList.add('battle-warning')
-  speech.textContent = '직접 공격해서 방해 몬스터를 물리쳐요!'
+  speech.textContent = `${currentEnemy.name} 등장! 직접 공격해서 물리쳐요!`
   window.setTimeout(() => {
     if (!battling) return
     main.classList.remove('battle-warning')
@@ -851,12 +1262,15 @@ function startEnemyCounterattack() {
   enemyAttackTimer = window.setInterval(() => {
     if (!battling || !$('#main').classList.contains('battle-mode') || Date.now() < enemyStunnedUntil) return
     const previousHp = battleHeroHp
-    battleHeroHp = Math.max(35, battleHeroHp - 7)
+    const levelBonus = Math.floor(Number(profile.grade || 1) / 8) * 2
+    const damage = currentEnemy.damageMin + Math.floor(Math.random() * (currentEnemy.damageMax - currentEnemy.damageMin + 1)) + levelBonus
+    battleHeroHp = Math.max(0, battleHeroHp - damage)
     $('#hero-hp').style.width = `${battleHeroHp}%`
     const receivedDamage = previousHp - battleHeroHp
     if (receivedDamage > 0) showCombatNumber('hero', `-${receivedDamage}`, 'received')
     playAttackAnimation('enemy')
-  }, 3600)
+    if (battleHeroHp === 0) finishDefeat()
+  }, currentEnemy.attackEvery)
 }
 
 function startAutoSkills() {
@@ -1005,25 +1419,55 @@ function playAttackAnimation(attacker, attackType = 'basic') {
 }
 
 function finishBattle() {
+  settleBattleTimers()
   const main = $('#main')
+  main.classList.add('battle-victory')
+  $('#battle-guide').textContent = `승리! ${currentEnemy.name}을 물리쳤어요.`
+  $('#speech').textContent = '승리! 멀리 날려버렸어요!'
+  battleCleanupTimer = window.setTimeout(() => {
+    resetBattleScene()
+    $('#speech').textContent = '오늘도 한 칸 성장해 볼까요?'
+    battling = false
+    enemyHp = 0
+    scheduleBattle()
+  }, 2300)
+}
+
+function finishDefeat() {
+  if (!battling) return
+  settleBattleTimers()
+  battling = false
+  const main = $('#main')
+  main.classList.add('battle-defeat', 'battle-guide-hidden')
+  $('#battle-guide').textContent = '패배... 다음에는 더 강해져서 다시 도전해요.'
+  main.classList.remove('battle-guide-hidden')
+  $('#speech').textContent = '패배했어요... 스펙을 쌓고 다시 도전해요.'
+  battleCleanupTimer = window.setTimeout(() => {
+    resetBattleScene()
+    $('#speech').textContent = '오늘도 한 칸 성장해 볼까요?'
+    battleHeroHp = 100
+    $('#hero-hp').style.width = '100%'
+    scheduleBattle()
+  }, 2800)
+}
+
+function settleBattleTimers() {
   window.clearInterval(enemyAttackTimer)
   autoSkillTimers.forEach((timer) => window.clearTimeout(timer))
   autoSkillTimers = []
   window.clearTimeout(basicStrikeTimer)
   window.clearTimeout(basicDamageTimer)
+  window.clearTimeout(battleGuideTimer)
   basicAttackQueue = 0
   basicAttackAnimating = false
   enemyAttackTimer = null
-  main.classList.add('battle-victory')
-  $('#battle-guide').textContent = '승리! 직접 방해 몬스터를 처치했어요.'
-  $('#speech').textContent = '승리! 성장한 힘이 느껴져요.'
-  battleCleanupTimer = window.setTimeout(() => {
-    main.classList.remove('battle-mode', 'battle-victory', 'battle-guide-hidden', 'skill-cast', 'skill-1', 'skill-2', 'skill-3', 'skill-enhanced', 'enemy-stunned', 'basic-attack', 'basic-strike', 'basic-strike-1', 'basic-strike-2', 'basic-strike-3', 'enemy-hit')
-    $('#speech').textContent = '오늘도 한 칸 성장해 볼까요?'
-    battling = false
-    enemyHp = 0
-    scheduleBattle()
-  }, 1900)
+  basicStrikeTimer = null
+  basicDamageTimer = null
+  battleGuideTimer = null
+}
+
+function resetBattleScene() {
+  $('#main').classList.remove('battle-warning', 'battle-mode', 'battle-victory', 'battle-defeat', 'battle-guide-hidden', 'skill-cast', 'skill-1', 'skill-2', 'skill-3', 'skill-enhanced', 'enemy-stunned', 'hero-attacks', 'enemy-attacks', 'basic-attack', 'basic-strike', 'basic-strike-1', 'basic-strike-2', 'basic-strike-3', 'enemy-hit')
 }
 
 $('.enemy-fighter').addEventListener('pointerdown', (event) => {
