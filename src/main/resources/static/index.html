@@ -34,15 +34,33 @@
         <div class="characters">
           <button class="character-option" data-character="character-1" type="button">
             <span class="character-glow"></span>
-            <img src="/assets/robot.png" alt="파란 로봇 캐릭터">
-            <span class="character-name">코디</span>
-            <small>차분한 기록가</small>
+            <img src="/assets/fox.png" alt="여우 모험가 캐릭터">
+            <span class="character-name">여우비</span>
+            <small>용감한 길잡이</small>
           </button>
           <button class="character-option" data-character="character-2" type="button">
             <span class="character-glow"></span>
             <img src="/assets/drop.png" alt="물방울 캐릭터">
             <span class="character-name">방울이</span>
             <small>통통 튀는 응원가</small>
+          </button>
+          <button class="character-option" data-character="character-3" type="button">
+            <span class="character-glow"></span>
+            <img src="/assets/rabbit.png" alt="토끼 모험가 캐릭터">
+            <span class="character-name">달콩이</span>
+            <small>반짝이는 응원가</small>
+          </button>
+          <button class="character-option" data-character="character-4" type="button">
+            <span class="character-glow"></span>
+            <img src="/assets/sprout.png" alt="새싹 모험가 캐릭터">
+            <span class="character-name">새싹이</span>
+            <small>꾸준한 성장가</small>
+          </button>
+          <button class="character-option" data-character="character-5" type="button">
+            <span class="character-glow"></span>
+            <img src="/assets/dragon.png" alt="아기 용 모험가 캐릭터">
+            <span class="character-name">루미</span>
+            <small>씩씩한 도전자</small>
           </button>
         </div>
         <p class="selection-hint">캐릭터를 눌러 선택해 주세요</p>
@@ -87,7 +105,13 @@
             <div class="fighter hero-fighter">
               <span class="battle-name">나</span>
               <span class="hp-bar"><i id="hero-hp"></i></span>
-              <div id="hero" class="hero-character hero-sprite" role="img" aria-label="내 캐릭터"></div>
+              <div class="hero-motion">
+                <div id="hero" class="hero-character hero-sprite" role="img" aria-label="내 캐릭터"></div>
+                <div class="status-card">
+                  <span class="level-display">LV.<b id="grade">1</b></span>
+                  <strong id="profile-name"></strong>
+                </div>
+              </div>
               <span class="character-shadow"></span>
             </div>
             <div class="fighter enemy-fighter" aria-hidden="true">
@@ -99,19 +123,19 @@
             <div class="battle-flash" aria-hidden="true">⚡</div>
           </div>
         </div>
-        <div class="status-card">
-          <span class="level-display">LV.<b id="grade">1</b></span>
-          <strong id="profile-name"></strong>
-        </div>
       </section>
 
       <section class="inventory-panel" aria-labelledby="inventory-title">
         <div class="panel-title inventory-title"><span>INVENTORY</span><h2 id="inventory-title">나의 경험 장비</h2><small>장비에 마우스를 올리거나 눌러보세요</small></div>
         <div id="inventory" class="inventory"></div>
         <div class="actions">
-          <button id="save" class="save-button" type="button">저장하기</button>
-          <button id="export-txt" type="button" title="읽기 쉬운 텍스트 이력서로 저장">TXT</button>
-          <button id="export-pdf" type="button" title="인쇄 창에서 PDF로 저장">PDF</button>
+          <div class="save-export">
+            <button id="export-toggle" class="save-button" type="button" aria-expanded="false" aria-haspopup="menu">파일로 저장</button>
+            <div class="export-popover" role="menu" aria-label="파일 저장 형식 선택">
+              <button id="export-txt" type="button" title="읽기 쉬운 텍스트 이력서로 저장">TXT 저장</button>
+              <button id="export-pdf" type="button" title="인쇄 창에서 PDF로 저장">PDF 저장</button>
+            </div>
+          </div>
           <label title="TXT 또는 PDF 이력서 불러오기">불러오기<input id="import" type="file" accept="text/plain,application/pdf,.txt,.pdf"></label>
         </div>
       </section>
@@ -122,8 +146,12 @@
 
 <dialog id="editor">
   <form method="dialog" class="editor-form">
-    <div class="editor-head"><div><span>ITEM DETAIL</span><h2 id="editor-title">경험 장비 편집</h2><p>표의 한 줄이 스펙 1개로 계산됩니다.</p></div><button class="dialog-close" value="cancel" aria-label="닫기">×</button></div>
-    <div class="editor-row"><label>장비 이름<input id="item-title" maxlength="40" placeholder="예: 학력"></label><label class="icon-field">아이콘<input id="item-icon" maxlength="10" placeholder="🎓"></label><div class="auto-enhance"><span>자동 강화</span><b id="item-level">+0</b></div></div>
+    <div class="editor-topbar">
+      <button id="item-icon-button" class="item-icon-button" type="button" aria-label="장비 아이콘 선택"><span id="item-icon-preview"></span></button>
+      <label class="item-name-field">장비 이름<input id="item-title" maxlength="40" placeholder="예: 학력"></label>
+      <label class="icon-field">아이콘<input id="item-icon" maxlength="20" placeholder="weapon"></label>
+      <button class="dialog-close" value="cancel" aria-label="닫기">×</button>
+    </div>
     <section id="schema-editor" class="schema-editor hidden" aria-labelledby="schema-title">
       <div class="subhead"><div><b id="schema-title">표 속성 꾸미기</b><small>열 이름과 입력 형식을 직접 정하세요.</small></div><button id="add-column" type="button">＋ 열 추가</button></div>
       <div id="column-list" class="column-list"></div>
@@ -136,10 +164,19 @@
   </form>
 </dialog>
 
+<dialog id="icon-editor" class="icon-dialog">
+  <form method="dialog" class="icon-form">
+    <div class="icon-dialog-head"><b>아이콘 선택</b><button class="dialog-close" value="cancel" aria-label="아이콘 선택 닫기">×</button></div>
+    <div id="icon-grid" class="icon-grid" aria-label="장비 아이콘 목록"></div>
+    <div class="icon-pager"><button id="icon-prev" type="button">이전</button><span id="icon-page"></span><button id="icon-next" type="button">다음</button></div>
+  </form>
+</dialog>
+
 <dialog id="goal-editor" class="goal-dialog">
   <form method="dialog" class="goal-form">
     <div class="editor-head"><div><span>NEXT QUEST</span><h2 id="goal-editor-title">목표 추가</h2><p>작성한 목표는 캐릭터 주변의 말풍선으로 나타납니다.</p></div><button class="dialog-close" value="cancel" aria-label="목표 창 닫기">×</button></div>
     <label>앞으로의 목표<textarea id="goal-input" maxlength="180" rows="4" placeholder="이루고 싶은 목표를 적어주세요."></textarea></label>
+    <p id="goal-error" class="form-error" role="alert"></p>
     <div class="goal-dialog-actions"><button id="delete-goal" class="danger-button hidden" type="button">목표 삭제</button><span></span><button value="cancel" class="secondary-button">취소</button><button id="goal-save" class="primary-button" type="button">말풍선 띄우기</button></div>
   </form>
 </dialog>

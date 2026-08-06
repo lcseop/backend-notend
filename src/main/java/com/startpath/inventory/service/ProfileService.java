@@ -20,11 +20,22 @@ public class ProfileService {
     @Transactional
     public ProfileResponse save(Principal principal, UpsertProfileRequest request) {
         Member member = member(principal);
-        Profile profile = profiles.findByMemberId(member.getId()).orElseGet(() -> new Profile(member, request.name(), request.characterKey()));
+        Optional<Profile> existingProfile = profiles.findByMemberId(member.getId());
+        Profile profile = existingProfile.orElseGet(() -> new Profile(member, request.name(), request.characterKey()));
         profile.update(request.name(), request.characterKey(), request.grade(), request.goals());
         if (request.items() != null) {
             validateSlots(request.items());
-            profile.replaceItems(request.items().stream().map(i -> new InventoryItem(i.type(), i.title(), i.icon(), i.enhancement(), i.content(), i.slotOrder())).toList());
+            List<InventoryItem> replacements = request.items().stream()
+                .map(i -> new InventoryItem(i.type(), i.title(), i.icon(), i.enhancement(), i.content(), i.slotOrder()))
+                .toList();
+
+            // The slot key is unique per profile. Flush orphan deletions before inserting
+            // replacement rows so PostgreSQL never sees the old and new slot together.
+            if (existingProfile.isPresent()) {
+                profile.replaceItems(List.of());
+                profiles.flush();
+            }
+            profile.replaceItems(replacements);
         }
         return ProfileResponse.from(profiles.save(profile));
     }

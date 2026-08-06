@@ -108,6 +108,47 @@ class ProfileApiIntegrationTests {
             .andExpect(jsonPath("$.goals").value("백엔드 개발자로 성장하기"))
             .andExpect(jsonPath("$.items[1].icon").value("legendary_custom_shield"));
 
+        String replacementRequest = """
+            {
+              "name": "테스터",
+              "characterKey": "character-1",
+              "grade": 2,
+              "goals": "두 번째 저장도 유지하기",
+              "items": [
+                {
+                  "type": "EDUCATION",
+                  "title": "수정된 학력",
+                  "icon": "medal",
+                  "enhancement": 1,
+                  "content": "수정된 표 데이터",
+                  "slotOrder": 0
+                },
+                {
+                  "type": "CUSTOM",
+                  "title": "수정된 커스텀5",
+                  "icon": "star",
+                  "enhancement": 2,
+                  "content": "수정된 아이콘과 이름",
+                  "slotOrder": 9
+                }
+              ]
+            }
+            """;
+
+        mvc.perform(put("/api/profile")
+                .with(authentication(refreshedSession))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(replacementRequest))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.goals").value("두 번째 저장도 유지하기"))
+            .andExpect(jsonPath("$.items[0].title").value("수정된 학력"))
+            .andExpect(jsonPath("$.items[0].icon").value("medal"))
+            .andExpect(jsonPath("$.items[1].title").value("수정된 커스텀5"))
+            .andExpect(jsonPath("$.items[1].icon").value("star"));
+
+        Long memberId = members.findByProviderAndProviderId("google", "google-user-123").orElseThrow().getId();
+        assertThat(profiles.findByMemberId(memberId).orElseThrow().getItems()).hasSize(2);
+
         assertThat(members.count()).isOne();
         assertThat(profiles.count()).isOne();
     }

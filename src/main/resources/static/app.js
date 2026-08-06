@@ -15,10 +15,43 @@ const equipmentIcons = [
   { key: 'ring', label: '반지', color: '#f4be3f', accent: '#fff4c7', svg: '<circle cx="40" cy="44" r="18"/><path d="M30 23h20l7 10H23l7-10Z"/><path d="M36 23l4-8 4 8"/>' },
   { key: 'badge', label: '배지', color: '#45c0c8', accent: '#d5fbff', svg: '<path d="M40 12 48 27l17 3-12 12 3 17-16-8-16 8 3-17-12-12 17-3 8-15Z"/>' },
   { key: 'book', label: '책', color: '#5f8ee8', accent: '#dfe9ff', svg: '<path d="M18 18h22c6 0 10 4 10 10v35H28c-6 0-10-4-10-10V18Z"/><path d="M50 28c0-6 4-10 10-10h2v45H50"/><path d="M28 30h12M28 40h12"/>' },
-  { key: 'gem', label: '보석', color: '#5bc6ff', accent: '#e3f7ff', svg: '<path d="M25 16h30l13 18-28 34-28-34 13-18Z"/><path d="M25 16 40 68 55 16M12 34h56"/>' }
+  { key: 'gem', label: '보석', color: '#5bc6ff', accent: '#e3f7ff', svg: '<path d="M25 16h30l13 18-28 34-28-34 13-18Z"/><path d="M25 16 40 68 55 16M12 34h56"/>' },
+  { key: 'laptop', label: '노트북', color: '#606b80', accent: '#d9f4ff', svg: '<path d="M20 20h40v28H20Z"/><path d="M12 58h56l-7-10H19l-7 10Z"/><path d="M33 58h14"/>' },
+  { key: 'trophy', label: '트로피', color: '#f7c948', accent: '#fff6bf', svg: '<path d="M28 16h24v12c0 12-5 21-12 21s-12-9-12-21V16Z"/><path d="M28 24H15c0 10 5 16 14 18M52 24h13c0 10-5 16-14 18"/><path d="M40 49v12M28 64h24"/>' },
+  { key: 'rocket', label: '로켓', color: '#ff6f61', accent: '#ffe1dd', svg: '<path d="M43 12c12 8 16 23 9 36L35 65 21 51l17-17c-2-8 0-16 5-22Z"/><path d="M27 46l-12 5 5-12"/><circle cx="48" cy="30" r="6"/>' },
+  { key: 'brush', label: '브러시', color: '#b76ee8', accent: '#f0d8ff', svg: '<path d="M48 14 62 28 34 56 20 42 48 14Z"/><path d="M31 53c-2 10-10 13-18 11 5-4 4-9 8-13 3-3 7-3 10 2Z"/>' },
+  { key: 'key', label: '열쇠', color: '#ffcf5a', accent: '#fff3c2', svg: '<circle cx="29" cy="40" r="12"/><path d="M41 40h27M57 40v9M65 40v7"/><circle cx="29" cy="40" r="4"/>' },
+  { key: 'medal', label: '메달', color: '#f28c45', accent: '#ffe0bd', svg: '<path d="M28 13h24l-7 22H35L28 13Z"/><circle cx="40" cy="49" r="16"/><path d="M40 41 43 48l7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1 3-7Z"/>' },
+  { key: 'crown', label: '왕관', color: '#f7c948', accent: '#fff4a8', svg: '<path d="M15 27 29 40l11-23 11 23 14-13-5 34H20l-5-34Z"/><path d="M22 54h36"/>' },
+  { key: 'compass', label: '나침반', color: '#4da7d8', accent: '#e0f6ff', svg: '<circle cx="40" cy="40" r="27"/><path d="m50 26-7 17-17 7 7-17 17-7Z"/><circle cx="40" cy="40" r="3"/>' },
+  { key: 'scroll', label: '두루마리', color: '#e7a96b', accent: '#fff1d6', svg: '<path d="M25 15h34c-6 3-6 10 0 13v36H25c6-4 6-11 0-14V15Z"/><path d="M25 15c-10 0-10 13 0 13M25 50c-10 0-10 14 0 14M34 34h17M34 43h14"/>' },
+  { key: 'palette', label: '팔레트', color: '#ea7ca7', accent: '#ffe3ef', svg: '<path d="M40 14c-17 0-29 11-29 27 0 15 11 25 24 25 6 0 8-4 6-8-2-5 1-9 7-8h8c8 0 13-6 13-14 0-13-13-22-29-22Z"/><circle cx="27" cy="31" r="3"/><circle cx="40" cy="25" r="3"/><circle cx="53" cy="31" r="3"/>' },
+  { key: 'camera', label: '카메라', color: '#65758b', accent: '#e7f2ff', svg: '<path d="M14 28h14l5-8h16l5 8h12v35H14V28Z"/><circle cx="40" cy="45" r="12"/><path d="M58 35h3"/>' },
+  { key: 'microphone', label: '마이크', color: '#e76f88', accent: '#ffe2e8', svg: '<rect x="29" y="12" width="22" height="38" rx="11"/><path d="M20 39c0 13 8 21 20 21s20-8 20-21M40 60v9M29 69h22"/>' },
+  { key: 'puzzle', label: '퍼즐', color: '#6fbb69', accent: '#e3ffdc', svg: '<path d="M15 18h18c-3 8 1 13 7 13s10-5 7-13h18v18c-8-3-13 1-13 7s5 10 13 7v17H15V50c8 3 13-1 13-7s-5-10-13-7V18Z"/>' },
+  { key: 'heart', label: '하트', color: '#f15d75', accent: '#ffe0e6', svg: '<path d="M40 66 17 44C2 28 22 9 40 26 58 9 78 28 63 44L40 66Z"/>' },
+  { key: 'lightning', label: '번개', color: '#f6c84c', accent: '#fff6bf', svg: '<path d="M43 10 17 45h20l-3 25 29-39H44l-1-21Z"/>' },
+  { key: 'globe', label: '지구본', color: '#4ca8df', accent: '#dff5ff', svg: '<circle cx="40" cy="36" r="24"/><path d="M16 36h48M40 12c10 8 10 40 0 48M40 12c-10 8-10 40 0 48M40 60v9M28 69h24"/>' },
+  { key: 'code', label: '코드', color: '#6858c9', accent: '#e7e2ff', svg: '<path d="m29 25-15 15 15 15M51 25l15 15-15 15M46 17 34 63"/>' },
+  { key: 'flask', label: '플라스크', color: '#55c6b3', accent: '#ddfff8', svg: '<path d="M31 13h18M35 13v20L19 60c-3 5 1 8 7 8h28c6 0 10-3 7-8L45 33V13"/><path d="M25 53h30"/>' },
+  { key: 'mountain', label: '산', color: '#6a9d66', accent: '#e4f7df', svg: '<path d="m10 63 21-37 9 14 8-13 22 36H10Z"/><path d="m24 39 7-13 7 11"/>' },
+  { key: 'music', label: '음표', color: '#8f69d8', accent: '#eee4ff', svg: '<path d="M33 20v36c0 7-14 10-17 3-3-8 9-13 17-9M33 27l29-7v29c0 7-14 10-17 3-3-8 9-13 17-9V14L33 21"/>' },
+  { key: 'leaf', label: '잎사귀', color: '#62b96c', accent: '#e5ffe8', svg: '<path d="M64 14C36 15 18 27 18 47c0 11 8 18 19 17 21-2 27-25 27-50Z"/><path d="M20 64c9-17 21-27 37-39"/>' }
 ]
-const characterAssets = { 'character-1': '/assets/robot.png', 'character-2': '/assets/drop.png' }
-const spriteAssets = { 'character-1': '/assets/robot-sprites.png', 'character-2': '/assets/drop-sprites.png' }
+const characterAssets = {
+  'character-1': '/assets/fox.png',
+  'character-2': '/assets/drop.png',
+  'character-3': '/assets/rabbit.png',
+  'character-4': '/assets/sprout.png',
+  'character-5': '/assets/dragon.png'
+}
+const spriteAssets = {
+  'character-1': '/assets/fox-sprites.png',
+  'character-2': '/assets/drop-sprites.png',
+  'character-3': '/assets/rabbit-sprites.png',
+  'character-4': '/assets/sprout-sprites.png',
+  'character-5': '/assets/dragon-sprites.png'
+}
 const PDFJS_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs'
 const PDFJS_WORKER_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs'
 const TESSERACT_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@7/dist/tesseract.esm.min.js'
@@ -49,6 +82,7 @@ let isPreview = false
 let autoSaveTimer
 let autoSaveInFlight = false
 let autoSavePending = false
+let iconPickerPage = 0
 
 async function load() {
   const params = new URLSearchParams(window.location.search)
@@ -293,7 +327,7 @@ function parseGoals(value) {
 }
 
 function renderGoals() {
-  $('#goal-cloud').innerHTML = `${goals.map((goal, index) => `<button class="goal-bubble goal-${index % 6}" data-goal="${index}" type="button"><span>${escapeHtml(goal)}</span><small>눌러서 수정</small></button>`).join('')}
+  $('#goal-cloud').innerHTML = `${goals.map((goal, index) => `<button class="goal-bubble goal-${index % 6}" data-goal="${index}" type="button" aria-label="${escapeHtml(goal)} 수정"><span>${escapeHtml(goal)}</span></button>`).join('')}
     <button id="add-goal" class="goal-bubble add-goal goal-${goals.length % 6}" type="button"><b>＋</b><span>목표 추가</span></button>`
   document.querySelectorAll('[data-goal]').forEach((button) => button.addEventListener('click', () => openGoalEditor(Number(button.dataset.goal))))
   $('#add-goal').addEventListener('click', () => openGoalEditor(-1))
@@ -342,6 +376,7 @@ function openGoalEditor(index) {
   editingGoal = index
   $('#goal-editor-title').textContent = index < 0 ? '목표 추가' : '목표 수정'
   $('#goal-input').value = index < 0 ? '' : goals[index]
+  $('#goal-error').textContent = ''
   $('#delete-goal').classList.toggle('hidden', index < 0)
   $('#goal-editor').showModal()
   $('#goal-input').focus()
@@ -349,7 +384,11 @@ function openGoalEditor(index) {
 
 $('#goal-save').addEventListener('click', () => {
   const value = $('#goal-input').value.trim()
-  if (!value) return notify('목표 내용을 입력해 주세요.')
+  if (!value) {
+    $('#goal-error').textContent = '목표 내용을 입력해 주세요.'
+    $('#goal-input').focus()
+    return
+  }
   const nextGoals = [...goals]
   if (editingGoal < 0) nextGoals.push(value)
   else nextGoals[editingGoal] = value
@@ -361,6 +400,10 @@ $('#goal-save').addEventListener('click', () => {
   renderGoals()
   markDirty()
   notify(editingGoal < 0 ? '새 목표 말풍선을 추가했어요.' : '목표 말풍선을 수정했어요.')
+})
+
+$('#goal-input').addEventListener('input', () => {
+  if ($('#goal-input').value.trim()) $('#goal-error').textContent = ''
 })
 
 $('#delete-goal').addEventListener('click', () => {
@@ -385,7 +428,6 @@ function openEditor(index) {
   draftTable = structuredClone(parseTable(item))
   $('#item-title').value = item.title
   $('#item-icon').value = normalizeIconKey(item.icon, item.slotOrder ?? index)
-  $('#editor-title').textContent = `${item.title} 표 편집`
   $('#schema-editor').classList.toggle('hidden', item.type !== 'CUSTOM')
   renderIconPicker(item, index)
   renderColumnEditor()
@@ -394,32 +436,44 @@ function openEditor(index) {
 }
 
 function renderIconPicker(item, index) {
-  let picker = $('#icon-picker')
-  if (!picker) {
-    picker = document.createElement('section')
-    picker.id = 'icon-picker'
-    document.querySelector('.editor-row').after(picker)
-  }
-  const fixedKey = defaultIconKeyForSlot(item.slotOrder ?? index)
-  const canChoose = (item.slotOrder ?? index) === 9
-  if (!canChoose) {
-    $('#item-icon').value = fixedKey
-    picker.className = 'icon-picker hidden'
-    picker.innerHTML = ''
-    return
-  }
-  const choices = canChoose ? equipmentIcons : equipmentIcons.filter((icon) => icon.key === fixedKey)
   const selectedKey = normalizeIconKey($('#item-icon').value, item.slotOrder ?? index)
-  picker.className = `icon-picker ${canChoose ? 'is-choosable' : 'is-fixed'}`
-  picker.innerHTML = `<div class="subhead"><div><b>장비 아이콘</b><small>${canChoose ? '원하는 아이콘을 골라 저장해요.' : '역할에 맞춰 자동 지정돼요.'}</small></div></div>
-    <div class="icon-choice-list">${choices.map((icon) => `<button class="icon-choice ${icon.key === selectedKey ? 'is-selected' : ''}" type="button" data-icon="${icon.key}" aria-label="${icon.label} 선택">${iconMarkup(icon.key)}<span>${icon.label}</span></button>`).join('')}</div>`
-  picker.querySelectorAll('.icon-choice').forEach((button) => {
+  $('#item-icon-preview').innerHTML = iconMarkup(selectedKey, item.slotOrder ?? index)
+  $('#item-icon-button').onclick = () => openIconEditor(item.slotOrder ?? index)
+}
+
+function openIconEditor(slotIndex = 0) {
+  iconPickerPage = Math.max(0, Math.floor(equipmentIcons.findIndex((icon) => icon.key === normalizeIconKey($('#item-icon').value, slotIndex)) / 9))
+  renderIconEditor(slotIndex)
+  $('#icon-editor').showModal()
+}
+
+function renderIconEditor(slotIndex = 0) {
+  const pageCount = Math.ceil(equipmentIcons.length / 9)
+  iconPickerPage = Math.max(0, Math.min(pageCount - 1, iconPickerPage))
+  const selectedKey = normalizeIconKey($('#item-icon').value, slotIndex)
+  const choices = equipmentIcons.slice(iconPickerPage * 9, iconPickerPage * 9 + 9)
+  $('#icon-grid').innerHTML = choices.map((icon) => `<button class="icon-choice ${icon.key === selectedKey ? 'is-selected' : ''}" type="button" data-icon="${icon.key}" aria-label="${icon.label} 선택">${iconMarkup(icon.key)}<span>${icon.label}</span></button>`).join('')
+  $('#icon-page').textContent = `${iconPickerPage + 1} / ${pageCount}`
+  $('#icon-prev').disabled = iconPickerPage === 0
+  $('#icon-next').disabled = iconPickerPage >= pageCount - 1
+  $('#icon-grid').querySelectorAll('.icon-choice').forEach((button) => {
     button.addEventListener('click', () => {
       $('#item-icon').value = button.dataset.icon
-      picker.querySelectorAll('.icon-choice').forEach((choice) => choice.classList.toggle('is-selected', choice === button))
+      $('#item-icon-preview').innerHTML = iconMarkup(button.dataset.icon, slotIndex)
+      $('#icon-editor').close()
     })
   })
 }
+
+$('#icon-prev').addEventListener('click', () => {
+  iconPickerPage -= 1
+  renderIconEditor(profile.items[editing]?.slotOrder ?? editing)
+})
+
+$('#icon-next').addEventListener('click', () => {
+  iconPickerPage += 1
+  renderIconEditor(profile.items[editing]?.slotOrder ?? editing)
+})
 
 function renderColumnEditor() {
   $('#column-list').innerHTML = draftTable.columns.map((column, index) => `<div class="column-config" data-column="${index}">
@@ -457,7 +511,6 @@ $('#add-row').addEventListener('click', () => {
 })
 
 function renderRecordEditor() {
-  $('#item-level').textContent = `+${filledRows(draftTable).length}`
   const body = draftTable.rows.length
     ? draftTable.rows.map((row, rowIndex) => `<article class="spec-card spec-row" data-row="${rowIndex}">
       <header><b>스펙 ${rowIndex + 1}</b><button class="remove-row" type="button" aria-label="스펙 ${rowIndex + 1} 삭제">×</button></header>
@@ -469,7 +522,6 @@ function renderRecordEditor() {
     const rowIndex = Number(card.dataset.row)
     card.querySelectorAll('[data-key]').forEach((input) => input.addEventListener('input', (event) => {
       draftTable.rows[rowIndex][event.target.dataset.key] = event.target.value
-      $('#item-level').textContent = `+${filledRows(draftTable).length}`
     }))
     card.querySelector('.remove-row').addEventListener('click', () => {
       draftTable.rows.splice(rowIndex, 1)
@@ -505,23 +557,25 @@ $('#item-save').addEventListener('click', (event) => {
   notify(`${title} 장비가 +${draftTable.rows.length} 강화됐어요.`)
 })
 
-$('#save').addEventListener('click', async () => {
-  profile.goals = JSON.stringify(goals)
-  refreshProgress()
-  const button = $('#save')
-  button.disabled = true
-  button.textContent = '저장 중...'
-  try {
-    await saveProfile()
-    renderMain()
-    $('#save-state').textContent = '방금 저장했어요'
-    notify('모험 기록을 저장했습니다.')
-  } catch (error) {
-    notify(error.message)
-  } finally {
-    button.disabled = false
-    button.textContent = '저장하기'
-  }
+const exportMenu = $('.save-export')
+const exportToggle = $('#export-toggle')
+
+function closeExportMenu() {
+  exportMenu.classList.remove('is-open')
+  exportToggle.setAttribute('aria-expanded', 'false')
+}
+
+exportToggle.addEventListener('click', (event) => {
+  event.stopPropagation()
+  const willOpen = !exportMenu.classList.contains('is-open')
+  exportMenu.classList.toggle('is-open', willOpen)
+  exportToggle.setAttribute('aria-expanded', String(willOpen))
+})
+
+exportMenu.addEventListener('click', (event) => event.stopPropagation())
+document.addEventListener('click', closeExportMenu)
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') closeExportMenu()
 })
 
 async function saveProfile() {
@@ -546,12 +600,14 @@ $('#export-txt').addEventListener('click', () => {
   const blob = new Blob(['\ufeff', buildResumeText()], { type: 'text/plain;charset=utf-8' })
   downloadBlob(blob, `${safeFilename(profile.name)}-이력서.txt`)
   notify('읽기 쉬운 TXT 이력서를 저장했어요.')
+  closeExportMenu()
 })
 
 $('#export-pdf').addEventListener('click', () => {
   buildPrintResume()
   notify('인쇄 창에서 대상을 “PDF로 저장”으로 선택하세요.')
   window.setTimeout(() => window.print(), 120)
+  closeExportMenu()
 })
 
 function buildResumeText() {
