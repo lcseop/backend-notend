@@ -1,0 +1,24 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: inventory_resume
+      POSTGRES_USER: inventory
+      POSTGRES_PASSWORD: inventory
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck: {test: [CMD-SHELL, pg_isready -U inventory], interval: 5s, timeout: 3s, retries: 10}
+  app:
+    build: .
+    ports: ["8080:8080"]
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/inventory_resume
+      DATABASE_USERNAME: inventory
+      DATABASE_PASSWORD: inventory
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-change-me}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-change-me}
+      KAKAO_CLIENT_ID: ${KAKAO_CLIENT_ID:-change-me}
+      KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:-change-me}
+      NAVER_CLIENT_ID: ${NAVER_CLIENT_ID:-change-me}
+      NAVER_CLIENT_SECRET: ${NAVER_CLIENT_SECRET:-change-me}
+    depends_on: {db: {condition: service_healthy}}
+volumes: {postgres-data: {}}
