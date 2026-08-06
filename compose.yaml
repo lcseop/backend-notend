@@ -1,0 +1,57 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-wayable}
+      POSTGRES_USER: ${POSTGRES_USER:-wayable}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-wayable-local}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-wayable} -d ${POSTGRES_DB:-wayable}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-wayable}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-wayable}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-wayable-local}
+      DATA_MODE: ${DATA_MODE:-mock}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost}
+      PUBLIC_DATA_API_KEY: ${PUBLIC_DATA_API_KEY:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api}
+        VITE_KAKAO_MAP_APP_KEY: ${KAKAO_MAP_APP_KEY:-}
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./infra/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - frontend
+      - backend
+
+volumes:
+  postgres-data:
+

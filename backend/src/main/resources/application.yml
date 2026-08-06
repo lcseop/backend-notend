@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: wayable-api
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/wayable}
+    username: ${SPRING_DATASOURCE_USERNAME:wayable}
+    password: ${SPRING_DATASOURCE_PASSWORD:wayable-local}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+server:
+  port: 8080
+  shutdown: graceful
+
+app:
+  data-mode: ${DATA_MODE:mock}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost}
+
+springdoc:
+  swagger-ui:
+    path: /api/docs
+  api-docs:
+    path: /api/openapi
+
