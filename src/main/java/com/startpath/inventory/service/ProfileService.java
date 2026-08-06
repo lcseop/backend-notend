@@ -18,6 +18,12 @@ public class ProfileService {
     public Optional<ProfileResponse> find(Principal principal) { return profiles.findByMemberId(member(principal).getId()).map(ProfileResponse::from); }
 
     @Transactional
+    public Profile requireProfile(Principal principal) {
+        return profiles.findByMemberId(member(principal).getId())
+            .orElseThrow(() -> new NoSuchElementException("저장된 프로필이 없습니다."));
+    }
+
+    @Transactional
     public ProfileResponse save(Principal principal, UpsertProfileRequest request) {
         Member member = member(principal);
         Optional<Profile> existingProfile = profiles.findByMemberId(member.getId());
