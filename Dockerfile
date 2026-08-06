@@ -6,7 +6,7 @@ COPY src src
 RUN mvn -B package -DskipTests
 FROM eclipse-temurin:21-jre-alpine
 ARG GOOGLE_FONTS_COMMIT=c28e08582e7bd36751febb3391142a5eb18bbb34
-RUN apk add --no-cache ca-certificates \
+RUN apk add --no-cache ca-certificates tesseract-ocr tesseract-ocr-data-eng tesseract-ocr-data-kor \
     && mkdir -p /opt/fonts \
     && wget -q "https://raw.githubusercontent.com/google/fonts/${GOOGLE_FONTS_COMMIT}/ofl/nanumgothic/NanumGothic-Regular.ttf" -O /opt/fonts/NanumGothic-Regular.ttf \
     && wget -q "https://raw.githubusercontent.com/google/fonts/${GOOGLE_FONTS_COMMIT}/ofl/nanumgothic/NanumGothic-Bold.ttf" -O /opt/fonts/NanumGothic-Bold.ttf \
