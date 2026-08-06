@@ -1,4 +1,14 @@
 const $ = (selector) => document.querySelector(selector)
+
+// 브라우저의 기본 드래그 미리보기(이미지/링크가 복사되는 듯한 잔상)는 막고,
+// 정렬 기능처럼 명시적으로 draggable=true인 요소만 드래그를 허용합니다.
+document.addEventListener('dragstart', (event) => {
+  const target = event.target
+  if (!(target instanceof Element) || !target.closest('[draggable="true"]')) {
+    event.preventDefault()
+  }
+}, { capture: true })
+
 const types = ['EDUCATION', 'CAREER', 'TRAINING', 'CERTIFICATE', 'LANGUAGE']
 const defaults = ['학력', '경력', '연수 이력', '자격증', '어학']
 const defaultIconKeys = ['weapon', 'hat', 'top', 'bottom', 'shield']
@@ -141,6 +151,55 @@ let soundEnabled = true
 let guideStep = 0
 let guideSessionStarted = false
 let guideReturnFocus = null
+let schoolQuestIndex = 0
+let schoolQuestStep = 0
+let schoolProofUrl = ''
+let schoolProofFile = null
+let schoolImageZoom = 1
+let schoolImageX = 0
+let schoolImageY = 0
+let schoolImageDragging = false
+let schoolImagePointerX = 0
+let schoolImagePointerY = 0
+
+const schoolQuests = [
+  {
+    key: 'resume',
+    icon: '📄',
+    title: '이력서 작성',
+    summary: 'SMART CARE에서 나의 이력서를 직접 작성해요.',
+    steps: [
+      { image: '/img/로그인1.png', title: 'SMART CARE에 접속해요', description: '명지전문대 SMART CARE 첫 화면 오른쪽 위의 로그인 버튼을 눌러주세요.' },
+      { image: '/img/로그인2.png', title: '학생 계정으로 로그인해요', description: '학생 탭을 확인하고 학교 계정으로 로그인해 주세요. 비밀번호가 보이는 화면은 캡처하지 마세요.' },
+      { image: '/img/이력서작성1.png', title: '취업역량강화에서 이력서작성을 선택해요', description: '상단의 취업역량강화 메뉴를 열고 이력서작성 버튼으로 들어가세요.' },
+      { image: '/img/이력서작성2.png', title: '이력서 작성 화면을 인증해요', description: '인적사항 또는 이력서 내용을 작성한 뒤 이 화면이 보이게 캡처해 주세요.' }
+    ]
+  },
+  {
+    key: 'job-search',
+    icon: '🔎',
+    title: '채용정보 탐색',
+    summary: '학교가 제공하는 채용공고를 찾아 관심 직무를 탐색해요.',
+    steps: [
+      { image: '/img/로그인1.png', title: 'SMART CARE에 접속해요', description: '명지전문대 SMART CARE 첫 화면 오른쪽 위의 로그인 버튼을 눌러주세요.' },
+      { image: '/img/로그인2.png', title: '학생 계정으로 로그인해요', description: '학생 탭을 확인하고 학교 계정으로 로그인해 주세요. 비밀번호가 보이는 화면은 캡처하지 마세요.' },
+      { image: '/img/채용정보1.png', title: '취업역량강화에서 채용정보를 선택해요', description: '상단의 취업역량강화 메뉴를 열고 채용정보 버튼을 눌러주세요.' },
+      { image: '/img/채용정보2.png', title: '관심 채용공고 화면을 인증해요', description: '관심 직무나 기업을 검색한 결과가 보이도록 화면을 캡처해 주세요.' }
+    ]
+  },
+  {
+    key: 'mock-interview',
+    icon: '🎙️',
+    title: 'AI 모의면접',
+    summary: '지원 직무를 정하고 학교의 면접 연습 기능을 체험해요.',
+    steps: [
+      { image: '/img/로그인1.png', title: 'SMART CARE에 접속해요', description: '명지전문대 SMART CARE 첫 화면 오른쪽 위의 로그인 버튼을 눌러주세요.' },
+      { image: '/img/로그인2.png', title: '학생 계정으로 로그인해요', description: '학생 탭을 확인하고 학교 계정으로 로그인해 주세요. 비밀번호가 보이는 화면은 캡처하지 마세요.' },
+      { image: '/img/모의면접1.png', title: 'AI 자기소개서·모의면접을 선택해요', description: '취업역량강화 메뉴에서 AI 자기소개서/모의면접 버튼을 눌러주세요.' },
+      { image: '/img/모의면접2.png', title: '면접 연습 화면을 인증해요', description: '기업 또는 직무를 입력하고 면접 연습 화면이 보이도록 캡처해 주세요.' }
+    ]
+  }
+]
 
 const mainGuideSteps = [
   {
@@ -197,7 +256,7 @@ function updateSoundButton() {
   if (!button) return
   button.setAttribute('aria-pressed', String(!soundEnabled))
   button.title = soundEnabled ? '효과음 끄기' : '효과음 켜기'
-  button.querySelector('span').textContent = soundEnabled ? '🔊' : '🔇'
+  button.setAttribute('aria-label', button.title)
   button.querySelector('b').textContent = soundEnabled ? '효과음' : '음소거'
 }
 
@@ -248,7 +307,7 @@ function soundNoise(duration = .08, volume = .025, filterFrequency = 900, delay 
 }
 
 function playSound(name) {
-  if (!soundEnabled || !audioContext || audioContext.state !== 'running') return
+  if (!soundEnabled || !audioContext || audioContext.state !== 'running' || document.body.classList.contains('guide-active') || document.body.classList.contains('school-quest-active')) return
   if (name === 'basic') {
     soundNoise(.055, .032, 1250)
     soundTone(210, .09, { type: 'triangle', endFrequency: 95, volume: .055 })
@@ -669,6 +728,240 @@ document.addEventListener('keydown', (event) => {
   }
 })
 
+function renderSchoolQuestTabs() {
+  $('#school-quest-tabs').innerHTML = schoolQuests.map((quest, index) => `
+    <button class="${index === schoolQuestIndex ? 'is-active' : ''}" type="button" data-school-quest="${index}">
+      <span aria-hidden="true">${quest.icon}</span><b>${quest.title}</b><small>${quest.summary}</small>
+    </button>`).join('')
+}
+
+function applySchoolImageTransform() {
+  const image = $('#school-quest-image')
+  const maxX = Math.max(0, image.offsetWidth * (schoolImageZoom - 1) / 2)
+  const maxY = Math.max(0, image.offsetHeight * (schoolImageZoom - 1) / 2)
+  schoolImageX = Math.max(-maxX, Math.min(maxX, schoolImageX))
+  schoolImageY = Math.max(-maxY, Math.min(maxY, schoolImageY))
+  image.style.transform = `translate(${schoolImageX}px,${schoolImageY}px) scale(${schoolImageZoom})`
+  $('#school-quest-shot').classList.toggle('is-zoomed', schoolImageZoom > 1)
+  $('#school-image-reset').textContent = schoolImageZoom === 1 ? '전체 보기' : `${Math.round(schoolImageZoom * 100)}%`
+}
+
+function fitSchoolQuestImage() {
+  const shot = $('#school-quest-shot')
+  const image = $('#school-quest-image')
+  if (!image.naturalWidth || !shot.clientWidth || !shot.clientHeight) return
+  const availableWidth = Math.max(120, shot.clientWidth - 52)
+  const availableHeight = Math.max(120, shot.clientHeight - 52)
+  const fitScale = Math.min(availableWidth / image.naturalWidth, availableHeight / image.naturalHeight)
+  image.style.width = `${Math.floor(image.naturalWidth * fitScale)}px`
+  image.style.height = `${Math.floor(image.naturalHeight * fitScale)}px`
+  schoolImageZoom = 1
+  schoolImageX = 0
+  schoolImageY = 0
+  applySchoolImageTransform()
+}
+
+function zoomSchoolQuestImage(nextZoom) {
+  schoolImageZoom = Math.max(.7, Math.min(3, nextZoom))
+  if (schoolImageZoom === 1) {
+    schoolImageX = 0
+    schoolImageY = 0
+  }
+  applySchoolImageTransform()
+}
+
+function renderSchoolQuestStep() {
+  const quest = schoolQuests[schoolQuestIndex]
+  const step = quest.steps[schoolQuestStep]
+  $('#school-quest-step-label').textContent = `STEP ${schoolQuestStep + 1} / ${quest.steps.length}`
+  $('#school-quest-step-title').textContent = step.title
+  $('#school-quest-image').src = step.image
+  $('#school-quest-image').alt = `${quest.title} 퀘스트 ${schoolQuestStep + 1}단계: ${step.title}`
+  $('#school-quest-step-description').textContent = step.description
+  $('#school-quest-prev').disabled = schoolQuestStep === 0
+  $('#school-quest-next').disabled = schoolQuestStep === quest.steps.length - 1
+  $('#school-quest-dots').innerHTML = quest.steps.map((_, index) => `<i class="${index === schoolQuestStep ? 'is-active' : ''}"></i>`).join('')
+  schoolImageZoom = 1
+  schoolImageX = 0
+  schoolImageY = 0
+  window.requestAnimationFrame(fitSchoolQuestImage)
+}
+
+$('#school-quest-image').addEventListener('load', fitSchoolQuestImage)
+$('#school-image-zoom-out').addEventListener('click', () => zoomSchoolQuestImage(schoolImageZoom - .2))
+$('#school-image-zoom-in').addEventListener('click', () => zoomSchoolQuestImage(schoolImageZoom + .2))
+$('#school-image-reset').addEventListener('click', fitSchoolQuestImage)
+
+$('#school-quest-shot').addEventListener('wheel', (event) => {
+  if (event.target.closest('.school-image-controls')) return
+  event.preventDefault()
+  zoomSchoolQuestImage(schoolImageZoom + (event.deltaY < 0 ? .15 : -.15))
+}, { passive: false })
+
+$('#school-quest-shot').addEventListener('pointerdown', (event) => {
+  if (event.target.closest('.school-image-controls') || schoolImageZoom <= 1) return
+  schoolImageDragging = true
+  schoolImagePointerX = event.clientX
+  schoolImagePointerY = event.clientY
+  event.currentTarget.setPointerCapture(event.pointerId)
+  event.currentTarget.classList.add('is-dragging')
+})
+
+$('#school-quest-shot').addEventListener('pointermove', (event) => {
+  if (!schoolImageDragging) return
+  schoolImageX += event.clientX - schoolImagePointerX
+  schoolImageY += event.clientY - schoolImagePointerY
+  schoolImagePointerX = event.clientX
+  schoolImagePointerY = event.clientY
+  applySchoolImageTransform()
+})
+
+function stopSchoolImageDrag(event) {
+  if (!schoolImageDragging) return
+  schoolImageDragging = false
+  event.currentTarget.classList.remove('is-dragging')
+}
+
+$('#school-quest-shot').addEventListener('pointerup', stopSchoolImageDrag)
+$('#school-quest-shot').addEventListener('pointercancel', stopSchoolImageDrag)
+
+function clearSchoolQuestProof() {
+  $('#school-quest-file').value = ''
+  schoolProofFile = null
+  $('#school-quest-submit').disabled = true
+  $('#school-quest-status').textContent = ''
+  $('#school-proof-preview').classList.add('hidden')
+  if (schoolProofUrl) URL.revokeObjectURL(schoolProofUrl)
+  schoolProofUrl = ''
+}
+
+function setSchoolQuestProof(file, source = '선택한') {
+  if (!file) return false
+  const allowed = ['image/png', 'image/jpeg', 'image/webp']
+  if (!allowed.includes(file.type)) {
+    $('#school-quest-status').textContent = 'PNG, JPG 또는 WEBP 이미지만 올릴 수 있어요.'
+    return false
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    $('#school-quest-status').textContent = '이미지 크기는 10MB 이하로 줄여주세요.'
+    return false
+  }
+  if (schoolProofUrl) URL.revokeObjectURL(schoolProofUrl)
+  schoolProofFile = file
+  schoolProofUrl = URL.createObjectURL(file)
+  $('#school-proof-preview').src = schoolProofUrl
+  $('#school-proof-preview').classList.remove('hidden')
+  $('#school-quest-submit').disabled = false
+  $('#school-quest-status').textContent = `${source} 이미지를 확인한 뒤 인증 버튼을 눌러주세요.`
+  return true
+}
+
+function openSchoolQuestGuide() {
+  schoolQuestIndex = 0
+  schoolQuestStep = 0
+  clearSchoolQuestProof()
+  stopBattleLoop()
+  if (battling) {
+    settleBattleTimers()
+    resetBattleScene()
+    battling = false
+  }
+  document.body.classList.add('school-quest-active')
+  renderSchoolQuestTabs()
+  renderSchoolQuestStep()
+  $('#school-quest-dialog').showModal()
+}
+
+$('#school-quest-open').addEventListener('click', openSchoolQuestGuide)
+
+$('#school-quest-tabs').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-school-quest]')
+  if (!button) return
+  schoolQuestIndex = Number(button.dataset.schoolQuest)
+  schoolQuestStep = 0
+  clearSchoolQuestProof()
+  renderSchoolQuestTabs()
+  renderSchoolQuestStep()
+})
+
+$('#school-quest-prev').addEventListener('click', () => {
+  if (schoolQuestStep <= 0) return
+  schoolQuestStep -= 1
+  renderSchoolQuestStep()
+})
+
+$('#school-quest-next').addEventListener('click', () => {
+  const lastStep = schoolQuests[schoolQuestIndex].steps.length - 1
+  if (schoolQuestStep >= lastStep) return
+  schoolQuestStep += 1
+  renderSchoolQuestStep()
+})
+
+$('#school-quest-file').addEventListener('change', (event) => {
+  const file = event.target.files?.[0]
+  if (!file) return
+  if (!setSchoolQuestProof(file)) event.target.value = ''
+})
+
+document.addEventListener('paste', (event) => {
+  if (!$('#school-quest-dialog').open) return
+  const imageItem = [...(event.clipboardData?.items || [])].find((item) => item.type.startsWith('image/'))
+  if (!imageItem) {
+    $('#school-quest-status').textContent = '클립보드에 이미지가 없어요. 화면을 캡처하거나 이미지 자체를 복사해 주세요.'
+    return
+  }
+  const file = imageItem.getAsFile()
+  if (!file) return
+  event.preventDefault()
+  setSchoolQuestProof(file, '붙여넣은')
+})
+
+$('#school-quest-submit').addEventListener('click', async () => {
+  const file = schoolProofFile
+  if (!file) return
+  const button = $('#school-quest-submit')
+  const quest = schoolQuests[schoolQuestIndex]
+  button.disabled = true
+  button.textContent = '화면을 검사하고 있어요...'
+  $('#school-quest-status').textContent = '학교 서비스 화면인지 확인하는 중이에요.'
+  try {
+    const formData = new FormData()
+    formData.append('questType', quest.key)
+    formData.append('proof', file)
+    const response = await fetch('/api/quests/verify', { method: 'POST', body: formData })
+    if (!response.ok) {
+      if (response.status === 404) throw new Error('퀘스트 검증 API를 백엔드에서 연결하면 바로 사용할 수 있어요.')
+      if (response.status === 401) throw new Error('로그인 상태를 확인한 뒤 다시 시도해 주세요.')
+      throw new Error('이미지를 확인하지 못했어요. 완료 화면이 잘 보이게 다시 촬영해 주세요.')
+    }
+    const result = await response.json()
+    if (result.verified === false) throw new Error(result.message || '완료 화면과 일치하지 않아요. 안내된 화면을 다시 확인해 주세요.')
+    const nextGrade = Number(result.grade ?? result.level)
+    if (Number.isFinite(nextGrade) && nextGrade > 0) {
+      profile.grade = nextGrade
+      $('#grade').textContent = nextGrade
+      renderSkills()
+    }
+    $('#school-quest-status').textContent = result.message || '퀘스트 완료! 레벨 보상이 지급됐어요.'
+    notify('학교 퀘스트를 완료했어요!')
+  } catch (error) {
+    $('#school-quest-status').textContent = error.message
+  } finally {
+    button.disabled = false
+    button.textContent = '인증하고 레벨 받기'
+  }
+})
+
+$('#school-quest-dialog').addEventListener('close', () => {
+  document.body.classList.remove('school-quest-active')
+  clearSchoolQuestProof()
+  scheduleBattle()
+})
+
+window.addEventListener('resize', () => {
+  if ($('#school-quest-dialog').open) fitSchoolQuestImage()
+})
+
 function markDirty() {
   profile.goals = JSON.stringify(goals)
   refreshProgress()
@@ -722,11 +1015,14 @@ function parseGoals(value) {
 function renderGoals() {
   const canAdd = goals.length < 6
   $('#goal-cloud').classList.toggle('is-full', !canAdd)
-  $('#goal-cloud').innerHTML = `${goals.map((goal, index) => `<button class="goal-bubble goal-${index % 6}" data-goal="${index}" type="button" title="${escapeHtml(goal)}" aria-label="${escapeHtml(goal)} 수정"><span>${escapeHtml(goal)}</span></button>`).join('')}
-    ${canAdd ? `<button id="add-goal" class="goal-bubble add-goal goal-${goals.length % 6}" type="button"><b>＋</b><span>목표 추가</span></button>` : ''}`
+  $('#goal-cloud').innerHTML = goals.map((goal, index) => `<button class="goal-bubble goal-${index % 6}" data-goal="${index}" type="button" title="${escapeHtml(goal)}" aria-label="${escapeHtml(goal)} 수정"><span>${escapeHtml(goal)}</span></button>`).join('')
   document.querySelectorAll('[data-goal]').forEach((button) => button.addEventListener('click', () => openGoalEditor(Number(button.dataset.goal))))
-  $('#add-goal')?.addEventListener('click', () => openGoalEditor(-1))
+  $('#add-goal').disabled = !canAdd
+  $('#add-goal').setAttribute('aria-label', canAdd ? '목표 추가' : '목표는 최대 6개까지 추가할 수 있어요')
+  $('#add-goal').title = canAdd ? '새 목표 추가' : '목표는 최대 6개까지 추가할 수 있어요'
 }
+
+$('#add-goal').addEventListener('click', () => openGoalEditor(-1))
 
 function showEquipmentTooltip(index, anchor) {
   window.clearTimeout(tooltipHideTimer)
