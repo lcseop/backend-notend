@@ -14,7 +14,7 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/", "/index.html", "/app.css", "/app.js", "/assets/**", "/actuator/health").permitAll()
+                .requestMatchers("/", "/index.html", "/app.css", "/app.js", "/favicon.svg", "/assets/**", "/actuator/health").permitAll()
                 .anyRequest().authenticated())
             .oauth2Login(login -> login.defaultSuccessUrl("/", true))
             .exceptionHandling(exceptions -> exceptions.defaultAuthenticationEntryPointFor(

@@ -136,6 +136,8 @@ let coverLetterDirty = false
 let coverSaveTimer
 let coverSavePromise = null
 let draggedCoverSection = -1
+let audioContext = null
+let soundEnabled = true
 let guideStep = 0
 let guideSessionStarted = false
 let guideReturnFocus = null
@@ -185,6 +187,115 @@ const mainGuideSteps = [
     tip: '문서를 내려받기 직전에 최신 내용이 한 번 더 자동 저장돼요.'
   }
 ]
+
+try {
+  soundEnabled = window.localStorage.getItem('resume-sound-enabled') !== 'off'
+} catch (_) {}
+
+function updateSoundButton() {
+  const button = $('#sound-toggle')
+  if (!button) return
+  button.setAttribute('aria-pressed', String(!soundEnabled))
+  button.title = soundEnabled ? '효과음 끄기' : '효과음 켜기'
+  button.querySelector('span').textContent = soundEnabled ? '🔊' : '🔇'
+  button.querySelector('b').textContent = soundEnabled ? '효과음' : '음소거'
+}
+
+async function unlockAudio() {
+  if (!soundEnabled) return null
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext
+  if (!AudioContextClass) return null
+  if (!audioContext) audioContext = new AudioContextClass()
+  if (audioContext.state === 'suspended') await audioContext.resume().catch(() => {})
+  return audioContext.state === 'running' ? audioContext : null
+}
+
+function soundTone(frequency, duration, options = {}) {
+  if (!soundEnabled || !audioContext || audioContext.state !== 'running') return
+  const start = audioContext.currentTime + (options.delay || 0)
+  const oscillator = audioContext.createOscillator()
+  const gain = audioContext.createGain()
+  oscillator.type = options.type || 'sine'
+  oscillator.frequency.setValueAtTime(Math.max(20, frequency), start)
+  if (options.endFrequency) oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, options.endFrequency), start + duration)
+  const volume = options.volume ?? .045
+  gain.gain.setValueAtTime(.0001, start)
+  gain.gain.exponentialRampToValueAtTime(volume, start + Math.min(.018, duration / 3))
+  gain.gain.exponentialRampToValueAtTime(.0001, start + duration)
+  oscillator.connect(gain).connect(audioContext.destination)
+  oscillator.start(start)
+  oscillator.stop(start + duration + .02)
+}
+
+function soundNoise(duration = .08, volume = .025, filterFrequency = 900, delay = 0) {
+  if (!soundEnabled || !audioContext || audioContext.state !== 'running') return
+  const sampleCount = Math.max(1, Math.floor(audioContext.sampleRate * duration))
+  const buffer = audioContext.createBuffer(1, sampleCount, audioContext.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let index = 0; index < sampleCount; index += 1) data[index] = Math.random() * 2 - 1
+  const source = audioContext.createBufferSource()
+  const filter = audioContext.createBiquadFilter()
+  const gain = audioContext.createGain()
+  const start = audioContext.currentTime + delay
+  filter.type = 'bandpass'
+  filter.frequency.value = filterFrequency
+  filter.Q.value = .8
+  gain.gain.setValueAtTime(volume, start)
+  gain.gain.exponentialRampToValueAtTime(.0001, start + duration)
+  source.buffer = buffer
+  source.connect(filter).connect(gain).connect(audioContext.destination)
+  source.start(start)
+}
+
+function playSound(name) {
+  if (!soundEnabled || !audioContext || audioContext.state !== 'running') return
+  if (name === 'basic') {
+    soundNoise(.055, .032, 1250)
+    soundTone(210, .09, { type: 'triangle', endFrequency: 95, volume: .055 })
+  } else if (name === 'skill') {
+    soundTone(300, .3, { type: 'sine', endFrequency: 760, volume: .045 })
+    soundTone(520, .24, { type: 'triangle', endFrequency: 980, volume: .035, delay: .07 })
+    soundNoise(.18, .018, 1800, .04)
+  } else if (name === 'skillHit') {
+    soundNoise(.09, .035, 2100)
+    soundTone(470, .13, { type: 'square', endFrequency: 180, volume: .035 })
+  } else if (name === 'skillHeal') {
+    ;[520, 660, 830].forEach((frequency, index) => soundTone(frequency, .22, { type: 'sine', endFrequency: frequency * 1.06, volume: .035, delay: index * .075 }))
+  } else if (name === 'skillCombo') {
+    soundTone(240, .22, { type: 'sawtooth', endFrequency: 820, volume: .03 })
+    soundTone(620, .2, { type: 'triangle', endFrequency: 1180, volume: .035, delay: .055 })
+  } else if (name === 'skillStun') {
+    soundTone(840, .42, { type: 'sine', endFrequency: 95, volume: .05 })
+    soundTone(1180, .2, { type: 'square', endFrequency: 210, volume: .018, delay: .04 })
+    soundNoise(.26, .025, 950, .08)
+  } else if (name === 'hurt') {
+    soundTone(155, .17, { type: 'sawtooth', endFrequency: 65, volume: .045 })
+    soundNoise(.08, .025, 480)
+  } else if (name === 'warning') {
+    soundTone(92, .34, { type: 'sawtooth', endFrequency: 145, volume: .03 })
+    soundTone(72, .38, { type: 'square', endFrequency: 58, volume: .018, delay: .05 })
+  } else if (name === 'victory') {
+    soundNoise(.32, .025, 650)
+    ;[440, 660, 880].forEach((frequency, index) => soundTone(frequency, .22, { type: 'triangle', endFrequency: frequency * 1.08, volume: .04, delay: index * .105 }))
+  } else if (name === 'defeat') {
+    ;[260, 195, 130].forEach((frequency, index) => soundTone(frequency, .3, { type: 'triangle', endFrequency: frequency * .72, volume: .04, delay: index * .17 }))
+  }
+}
+
+document.addEventListener('pointerdown', unlockAudio, { once: true, capture: true })
+document.addEventListener('keydown', unlockAudio, { once: true, capture: true })
+
+$('#sound-toggle').addEventListener('click', async () => {
+  soundEnabled = !soundEnabled
+  try { window.localStorage.setItem('resume-sound-enabled', soundEnabled ? 'on' : 'off') } catch (_) {}
+  updateSoundButton()
+  if (soundEnabled) {
+    await unlockAudio()
+    soundTone(520, .12, { type: 'sine', endFrequency: 720, volume: .035 })
+  }
+})
+
+updateSoundButton()
 
 function setAuthBusy(busy, message = '') {
   document.body.classList.toggle('auth-redirecting', busy)
@@ -1191,7 +1302,7 @@ function scheduleBattle() {
   battleTimer = window.setTimeout(() => {
     battleTimer = null
     startBattle()
-  }, 13000 + Math.random() * 8000)
+  }, 8000 + Math.random() * 5000)
 }
 
 function stopBattleLoop() {
@@ -1246,6 +1357,7 @@ function startBattle() {
   $('#battle-guide').textContent = '준비! 스페이스바 또는 몬스터를 눌러 공격하세요.'
   main.classList.add('battle-warning')
   speech.textContent = `${currentEnemy.name} 등장! 직접 공격해서 물리쳐요!`
+  playSound('warning')
   window.setTimeout(() => {
     if (!battling) return
     main.classList.remove('battle-warning')
@@ -1268,6 +1380,7 @@ function startEnemyCounterattack() {
     $('#hero-hp').style.width = `${battleHeroHp}%`
     const receivedDamage = previousHp - battleHeroHp
     if (receivedDamage > 0) showCombatNumber('hero', `-${receivedDamage}`, 'received')
+    if (receivedDamage > 0) playSound('hurt')
     playAttackAnimation('enemy')
     if (battleHeroHp === 0) finishDefeat()
   }, currentEnemy.attackEvery)
@@ -1342,11 +1455,14 @@ function useSkill(index) {
   const effect = $('#skill-effect')
   effect.textContent = ''
   effect.style.setProperty('--skill-color', skill.color)
+  effect.dataset.effect = skill.effect
   const main = $('#main')
+  main.style.setProperty('--skill-color', skill.color)
   main.classList.remove('skill-cast', 'skill-1', 'skill-2', 'skill-3', 'skill-enhanced')
   void main.offsetWidth
   main.classList.add('skill-cast', `skill-${index + 1}`)
   if (enhanced) main.classList.add('skill-enhanced')
+  playSound(skill.effect === 'heal' ? 'skillHeal' : skill.effect === 'combo' ? 'skillCombo' : 'skillStun')
   applySkillEffect(skill, damage, enhanced, index)
   window.setTimeout(() => main.classList.remove('skill-cast', `skill-${index + 1}`, 'skill-enhanced'), 950)
 }
@@ -1383,6 +1499,8 @@ function dealEnemyDamage(damage, label, attackType) {
   enemyHp = Math.max(0, enemyHp - damage)
   $('#enemy-hp').style.width = `${(enemyHp / enemyMaxHp) * 100}%`
   showCombatNumber('enemy', `-${damage}`, 'damage')
+  if (attackType === 'basic') playSound('basic')
+  else if (String(attackType).startsWith('skill-')) playSound('skillHit')
   playAttackAnimation('hero', attackType)
   if (enemyHp === 0) finishBattle()
 }
@@ -1422,6 +1540,7 @@ function finishBattle() {
   settleBattleTimers()
   const main = $('#main')
   main.classList.add('battle-victory')
+  playSound('victory')
   $('#battle-guide').textContent = `승리! ${currentEnemy.name}을 물리쳤어요.`
   $('#speech').textContent = '승리! 멀리 날려버렸어요!'
   battleCleanupTimer = window.setTimeout(() => {
@@ -1439,6 +1558,7 @@ function finishDefeat() {
   battling = false
   const main = $('#main')
   main.classList.add('battle-defeat', 'battle-guide-hidden')
+  playSound('defeat')
   $('#battle-guide').textContent = '패배... 다음에는 더 강해져서 다시 도전해요.'
   main.classList.remove('battle-guide-hidden')
   $('#speech').textContent = '패배했어요... 스펙을 쌓고 다시 도전해요.'
