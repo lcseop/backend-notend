@@ -398,14 +398,20 @@ function renderIconPicker(item, index) {
   if (!picker) {
     picker = document.createElement('section')
     picker.id = 'icon-picker'
-    picker.className = 'icon-picker'
     document.querySelector('.editor-row').after(picker)
   }
   const fixedKey = defaultIconKeyForSlot(item.slotOrder ?? index)
   const canChoose = (item.slotOrder ?? index) === 9
+  if (!canChoose) {
+    $('#item-icon').value = fixedKey
+    picker.className = 'icon-picker hidden'
+    picker.innerHTML = ''
+    return
+  }
   const choices = canChoose ? equipmentIcons : equipmentIcons.filter((icon) => icon.key === fixedKey)
   const selectedKey = normalizeIconKey($('#item-icon').value, item.slotOrder ?? index)
-  picker.innerHTML = `<div class="subhead"><div><b>장비 아이콘</b><small>${canChoose ? '커스텀 5는 원하는 아이콘을 직접 고를 수 있어요.' : '이 장비 칸은 정해진 역할 아이콘을 사용해요.'}</small></div></div>
+  picker.className = `icon-picker ${canChoose ? 'is-choosable' : 'is-fixed'}`
+  picker.innerHTML = `<div class="subhead"><div><b>장비 아이콘</b><small>${canChoose ? '원하는 아이콘을 골라 저장해요.' : '역할에 맞춰 자동 지정돼요.'}</small></div></div>
     <div class="icon-choice-list">${choices.map((icon) => `<button class="icon-choice ${icon.key === selectedKey ? 'is-selected' : ''}" type="button" data-icon="${icon.key}" aria-label="${icon.label} 선택">${iconMarkup(icon.key)}<span>${icon.label}</span></button>`).join('')}</div>`
   picker.querySelectorAll('.icon-choice').forEach((button) => {
     button.addEventListener('click', () => {
@@ -446,8 +452,8 @@ $('#add-column').addEventListener('click', () => {
 $('#add-row').addEventListener('click', () => {
   draftTable.rows.push({})
   renderRecordEditor()
-  const scroller = $('#record-table').querySelector('.spec-cards')
-  if (scroller) scroller.scrollTop = scroller.scrollHeight
+  const lastCard = $('#record-table').querySelector('.spec-card:last-child')
+  if (lastCard) lastCard.scrollIntoView({ behavior: 'smooth', block: 'center' })
 })
 
 function renderRecordEditor() {
