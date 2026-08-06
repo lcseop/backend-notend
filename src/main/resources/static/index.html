@@ -1,6 +1,163 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>자소서 키우기</title><link rel="stylesheet" href="/app.css"></head>
-<body><main id="app">
-  <section id="login" class="screen"><div class="card login-card"><h1>자소서 키우기</h1><p>나만의 캐릭터와 함께 시작하는 성장 기록</p><a class="oauth kakao" href="/oauth2/authorization/kakao">● 카카오로 시작</a><a class="oauth naver" href="/oauth2/authorization/naver">N 네이버로 시작</a><a class="oauth google" href="/oauth2/authorization/google">G Google로 시작</a></div></section>
-  <section id="setup" class="screen hidden"><div class="card"><div class="step" data-step="character"><h1>캐릭터를 선택하세요</h1><div class="characters"><button data-character="character-1"><span class="pixel">🤖</span>캐릭터 1</button><button data-character="character-2"><span class="pixel">💧</span>캐릭터 2</button></div></div><div class="step hidden" data-step="name"><div id="selected-character" class="hero"></div><input id="name" maxlength="30" placeholder="이름을 입력하세요"><button id="start">시작</button></div></div></section>
-  <section id="main" class="screen hidden"><header><h1>자소서 키우기</h1><a href="/logout">로그아웃</a></header><div class="world"><textarea id="goals" maxlength="500" placeholder="앞으로의 목표들"></textarea><div id="hero" class="hero"></div><div class="status"><input id="grade" type="number" min="1" max="99" value="1"><strong id="profile-name"></strong></div></div><div id="inventory" class="inventory"></div><div class="actions"><button id="save">저장하기</button><a href="/api/profile/export">JSON 파일로 저장</a><a href="/api/profile/export.csv">CSV 파일로 저장</a><label>불러오기<input id="import" type="file" accept="application/json"></label></div></section>
-</main><dialog id="editor"><form method="dialog"><h2>인벤토리 편집</h2><input id="item-title" maxlength="40" placeholder="이름"><input id="item-icon" maxlength="10" placeholder="아이콘(예: 🎓)"><input id="item-level" type="number" min="0" max="99" placeholder="강화 수치"><textarea id="item-content" maxlength="10000" placeholder="내용"></textarea><menu><button value="cancel">취소</button><button id="item-save" value="default">적용</button></menu></form></dialog><script src="/app.js"></script></body></html>
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f6f2e9">
+  <title>자소서 키우기</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<main id="app">
+  <section id="login" class="screen auth-screen">
+    <div class="ambient" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="auth-card">
+      <div class="brand-mark" aria-hidden="true"><span>+</span><span>1</span></div>
+      <p class="kicker">MY CAREER ADVENTURE</p>
+      <h1 class="logo">자소서 <em>키우기</em></h1>
+      <p class="subtitle">경험을 장비하고, 나만의 이야기를 성장시키세요.</p>
+      <div class="oauth-list">
+        <a class="oauth kakao" href="/oauth2/authorization/kakao"><span class="oauth-icon kakao-icon">●</span><b>카카오로 시작하기</b><span>→</span></a>
+        <a class="oauth naver" href="/oauth2/authorization/naver"><span class="oauth-icon naver-icon">N</span><b>네이버로 시작하기</b><span>→</span></a>
+        <a class="oauth google" href="/oauth2/authorization/google"><span class="oauth-icon google-icon">G</span><b>Google로 시작하기</b><span>→</span></a>
+      </div>
+      <p class="auth-note">로그인하고 저장한 모험을 언제든 이어가세요.</p>
+    </div>
+  </section>
+
+  <section id="setup" class="screen setup-screen hidden">
+    <div class="setup-card">
+      <div class="step character-step" data-step="character">
+        <p class="kicker">CHOOSE YOUR PARTNER</p>
+        <h1>함께할 캐릭터를 선택하세요</h1>
+        <p class="subtitle">당신의 이야기를 옆에서 응원해 줄 모험 파트너예요.</p>
+        <div class="characters">
+          <button class="character-option" data-character="character-1" type="button">
+            <span class="character-glow"></span>
+            <img src="/assets/robot.png" alt="파란 로봇 캐릭터">
+            <span class="character-name">코디</span>
+            <small>차분한 기록가</small>
+          </button>
+          <button class="character-option" data-character="character-2" type="button">
+            <span class="character-glow"></span>
+            <img src="/assets/drop.png" alt="물방울 캐릭터">
+            <span class="character-name">방울이</span>
+            <small>통통 튀는 응원가</small>
+          </button>
+        </div>
+        <p class="selection-hint">캐릭터를 눌러 선택해 주세요</p>
+      </div>
+
+      <div class="step name-step hidden" data-step="name">
+        <button id="back-to-characters" class="back-button" type="button" aria-label="캐릭터 다시 선택">← 다시 선택</button>
+        <p class="kicker">READY FOR ADVENTURE</p>
+        <h1>모험가님의 이름은 무엇인가요?</h1>
+        <div class="name-character-wrap"><img id="selected-character" src="" alt="선택한 캐릭터"></div>
+        <form id="name-form" class="name-form">
+          <label for="name">이름</label>
+          <input id="name" maxlength="30" autocomplete="name" placeholder="이름을 입력해 주세요" required>
+          <button id="start" class="primary-button" type="submit"><span>모험 시작하기</span><b>→</b></button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section id="main" class="screen main-screen hidden">
+    <div class="world-background" aria-hidden="true">
+      <div class="world-sky world-sky-a"></div><div class="world-sky world-sky-b"></div>
+      <div class="world-hills world-hills-a"></div><div class="world-hills world-hills-b"></div>
+      <div class="world-road world-road-a"></div><div class="world-road world-road-b"></div>
+    </div>
+    <header class="game-header">
+      <a class="mini-logo" href="/">자소서 <em>키우기</em></a>
+      <div class="header-actions">
+        <span class="save-state" id="save-state">모험 기록이 안전해요</span>
+        <a class="logout" href="/logout">로그아웃</a>
+      </div>
+    </header>
+
+    <div class="game-layout adventure-layout">
+      <section class="adventure-board" aria-label="나의 모험 현황">
+        <div id="goal-cloud" class="goal-cloud" aria-label="앞으로의 목표"></div>
+      <section class="hero-stage" aria-label="내 캐릭터">
+        <div class="sky-particles" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="speech" id="speech">오늘도 한 칸 성장해 볼까요?</div>
+        <div class="combat-camera">
+          <div class="runner-track">
+            <div class="fighter hero-fighter">
+              <span class="battle-name">나</span>
+              <span class="hp-bar"><i id="hero-hp"></i></span>
+              <div id="hero" class="hero-character hero-sprite" role="img" aria-label="내 캐릭터"></div>
+              <span class="character-shadow"></span>
+            </div>
+            <div class="fighter enemy-fighter" aria-hidden="true">
+              <span class="battle-name">방해 몬스터</span>
+              <span class="hp-bar"><i id="enemy-hp"></i></span>
+              <img class="enemy-character" src="/assets/enemy.png" alt="방해 몬스터">
+              <span class="enemy-shadow"></span>
+            </div>
+            <div class="battle-flash" aria-hidden="true">⚡</div>
+          </div>
+        </div>
+        <div class="status-card">
+          <span class="level-display">LV.<b id="grade">1</b></span>
+          <strong id="profile-name"></strong>
+        </div>
+      </section>
+
+      <section class="inventory-panel" aria-labelledby="inventory-title">
+        <div class="panel-title inventory-title"><span>INVENTORY</span><h2 id="inventory-title">나의 경험 장비</h2><small>장비에 마우스를 올리거나 눌러보세요</small></div>
+        <div id="inventory" class="inventory"></div>
+        <div class="actions">
+          <button id="save" class="save-button" type="button">저장하기</button>
+          <button id="export-txt" type="button" title="읽기 쉬운 텍스트 이력서로 저장">TXT</button>
+          <button id="export-pdf" type="button" title="인쇄 창에서 PDF로 저장">PDF</button>
+          <label title="TXT 또는 PDF 이력서 불러오기">불러오기<input id="import" type="file" accept="text/plain,application/pdf,.txt,.pdf"></label>
+        </div>
+      </section>
+      </section>
+    </div>
+  </section>
+</main>
+
+<dialog id="editor">
+  <form method="dialog" class="editor-form">
+    <div class="editor-head"><div><span>ITEM DETAIL</span><h2 id="editor-title">경험 장비 편집</h2><p>표의 한 줄이 스펙 1개로 계산됩니다.</p></div><button class="dialog-close" value="cancel" aria-label="닫기">×</button></div>
+    <div class="editor-row"><label>장비 이름<input id="item-title" maxlength="40" placeholder="예: 학력"></label><label class="icon-field">아이콘<input id="item-icon" maxlength="10" placeholder="🎓"></label><div class="auto-enhance"><span>자동 강화</span><b id="item-level">+0</b></div></div>
+    <section id="schema-editor" class="schema-editor hidden" aria-labelledby="schema-title">
+      <div class="subhead"><div><b id="schema-title">표 속성 꾸미기</b><small>열 이름과 입력 형식을 직접 정하세요.</small></div><button id="add-column" type="button">＋ 열 추가</button></div>
+      <div id="column-list" class="column-list"></div>
+    </section>
+    <section class="record-editor" aria-labelledby="record-title">
+      <div class="subhead"><div><b id="record-title">스펙 목록</b><small>각 행을 하나씩 작성할 수 있어요.</small></div><button id="add-row" type="button">＋ 항목 추가</button></div>
+      <div id="record-table" class="record-table"></div>
+    </section>
+    <menu><button value="cancel" class="secondary-button">취소</button><button id="item-save" value="default" class="primary-button">표 저장하기</button></menu>
+  </form>
+</dialog>
+
+<dialog id="goal-editor" class="goal-dialog">
+  <form method="dialog" class="goal-form">
+    <div class="editor-head"><div><span>NEXT QUEST</span><h2 id="goal-editor-title">목표 추가</h2><p>작성한 목표는 캐릭터 주변의 말풍선으로 나타납니다.</p></div><button class="dialog-close" value="cancel" aria-label="목표 창 닫기">×</button></div>
+    <label>앞으로의 목표<textarea id="goal-input" maxlength="180" rows="4" placeholder="이루고 싶은 목표를 적어주세요."></textarea></label>
+    <div class="goal-dialog-actions"><button id="delete-goal" class="danger-button hidden" type="button">목표 삭제</button><span></span><button value="cancel" class="secondary-button">취소</button><button id="goal-save" class="primary-button" type="button">말풍선 띄우기</button></div>
+  </form>
+</dialog>
+
+<dialog id="import-editor" class="import-dialog">
+  <form method="dialog" class="import-form">
+    <div class="editor-head"><div><span>RESUME SCAN</span><h2>이력서 불러오기</h2><p id="import-description">추출한 내용을 확인한 뒤 현재 장비에 적용하세요.</p></div><button class="dialog-close" value="cancel" aria-label="불러오기 창 닫기">×</button></div>
+    <div id="import-progress" class="import-progress hidden"><span class="scan-icon">▤</span><b id="import-progress-title">문서를 읽는 중...</b><div class="progress-track"><i id="import-progress-bar"></i></div><small id="import-progress-message">파일을 분석하고 있어요.</small></div>
+    <label id="import-preview-label">추출된 이력서 내용<textarea id="import-preview" rows="14" placeholder="불러온 텍스트가 여기에 표시됩니다."></textarea></label>
+    <div class="import-note">직접 내보낸 TXT는 목표와 장비 표로 복원됩니다. 일반 TXT·PDF는 원문을 ‘불러온 이력서’ 커스텀 장비에 안전하게 보관합니다.</div>
+    <menu><button value="cancel" class="secondary-button">취소</button><button id="apply-import" class="primary-button" type="button">이력서에 적용</button></menu>
+  </form>
+</dialog>
+
+<div id="equipment-tooltip" class="equipment-tooltip" role="tooltip" aria-hidden="true"></div>
+<section id="print-resume" class="print-resume" aria-hidden="true"></section>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="/app.js"></script>
+</body>
+</html>
