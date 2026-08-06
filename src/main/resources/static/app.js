@@ -52,9 +52,33 @@ const spriteAssets = {
   'character-4': '/assets/sprout-sprites.png',
   'character-5': '/assets/dragon-sprites.png'
 }
-const PDFJS_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs'
-const PDFJS_WORKER_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs'
-const TESSERACT_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@7/dist/tesseract.esm.min.js'
+const characterSkills = {
+  'character-1': [
+    { level: 5, name: '전공 통찰', damage: 24, color: '#f3a64a', effect: 'heal', description: '전공 지식으로 공격하고 체력을 회복해요.' },
+    { level: 10, name: '연구 돌진', damage: 42, color: '#ff7e58', effect: 'combo', description: '연구 자료를 모아 3번 연속 공격해요.' },
+    { level: 15, name: '지식 폭풍', damage: 66, color: '#ffd45e', effect: 'stun', description: '지식의 폭풍으로 적의 행동을 잠시 멈춰요.' }
+  ],
+  'character-2': [
+    { level: 5, name: '현장 적응', damage: 24, color: '#52cced', effect: 'heal', description: '빠르게 적응해 공격하고 체력을 회복해요.' },
+    { level: 10, name: '협업 러시', damage: 42, color: '#42a8ed', effect: 'combo', description: '동료의 힘을 모아 3번 연속 공격해요.' },
+    { level: 15, name: '실무 파도', damage: 66, color: '#68e7f2', effect: 'stun', description: '거대한 실무 파도로 적의 행동을 잠시 멈춰요.' }
+  ],
+  'character-3': [
+    { level: 5, name: '집중 마법', damage: 24, color: '#b184ef', effect: 'heal', description: '집중력을 되찾아 공격하고 체력을 회복해요.' },
+    { level: 10, name: '자격의 빛', damage: 42, color: '#835dd8', effect: 'combo', description: '자격의 빛줄기로 3번 연속 공격해요.' },
+    { level: 15, name: '합격 유성', damage: 66, color: '#f3d36a', effect: 'stun', description: '합격 유성이 떨어져 적의 행동을 잠시 멈춰요.' }
+  ],
+  'character-4': [
+    { level: 5, name: '도전 새싹', damage: 24, color: '#74d569', effect: 'heal', description: '새로운 도전의 힘으로 공격하고 체력을 회복해요.' },
+    { level: 10, name: '프로젝트 콤보', damage: 42, color: '#3fbd69', effect: 'combo', description: '프로젝트 경험을 모아 3번 연속 공격해요.' },
+    { level: 15, name: '열정 폭발', damage: 66, color: '#a7ec62', effect: 'stun', description: '열정을 폭발시켜 적의 행동을 잠시 멈춰요.' }
+  ],
+  'character-5': [
+    { level: 5, name: '균형 호흡', damage: 24, color: '#806de2', effect: 'heal', description: '균형을 되찾아 공격하고 체력을 회복해요.' },
+    { level: 10, name: '성장 날개', damage: 42, color: '#6653c7', effect: 'combo', description: '성장의 날갯짓으로 3번 연속 공격해요.' },
+    { level: 15, name: '올라운드 브레스', damage: 66, color: '#e993ff', effect: 'stun', description: '모든 역량을 모아 적의 행동을 잠시 멈춰요.' }
+  ]
+}
 const inputTypes = [
   ['text', '짧은 글'], ['textarea', '긴 글'], ['date', '날짜'], ['number', '숫자'], ['url', '링크']
 ]
@@ -76,13 +100,59 @@ let editingGoal = -1
 let toastTimer
 let battleTimer
 let battling = false
+let enemyHp = 0
+let enemyMaxHp = 0
+let enemyAttackTimer
+let battleCleanupTimer
+let lastBasicAttack = 0
+let battleHeroHp = 100
+let enemyStunnedUntil = 0
+let autoSkillTimers = []
+let basicAttackQueue = 0
+let basicAttackAnimating = false
+let basicComboStep = 0
+let basicStrikeTimer
+let basicDamageTimer
+let battleGuideTimer
+const skillCooldowns = new Map()
 let tooltipHideTimer
-let importedText = ''
 let isPreview = false
 let autoSaveTimer
 let autoSaveInFlight = false
 let autoSavePending = false
 let iconPickerPage = 0
+let authNavigationLocked = false
+let combatNumberSequence = 0
+
+function setAuthBusy(busy, message = '') {
+  document.body.classList.toggle('auth-redirecting', busy)
+  document.querySelectorAll('.oauth').forEach((link) => {
+    link.setAttribute('aria-disabled', String(busy))
+    if (busy) link.setAttribute('tabindex', '-1')
+    else link.removeAttribute('tabindex')
+  })
+  const progress = $('#auth-progress')
+  if (progress && message) progress.textContent = message
+}
+
+document.querySelectorAll('.oauth').forEach((link) => {
+  link.addEventListener('click', (event) => {
+    if (authNavigationLocked || document.body.classList.contains('auth-checking')) {
+      event.preventDefault()
+      return
+    }
+    authNavigationLocked = true
+    setAuthBusy(true, '로그인 페이지로 안전하게 이동하고 있어요...')
+  })
+})
+
+setAuthBusy(true, '로그인 상태를 확인하고 있어요...')
+
+window.addEventListener('pageshow', (event) => {
+  if (!event.persisted) return
+  authNavigationLocked = false
+  setAuthBusy(false)
+})
 
 async function load() {
   const params = new URLSearchParams(window.location.search)
@@ -125,6 +195,13 @@ function previewProfile() {
 }
 
 function show(id) {
+  document.body.classList.remove('auth-checking')
+  if (id === '#login') {
+    authNavigationLocked = false
+    setAuthBusy(false)
+  } else {
+    document.body.classList.remove('auth-redirecting')
+  }
   document.querySelectorAll('.screen').forEach((screen) => screen.classList.add('hidden'))
   $(id).classList.remove('hidden')
   if (id !== '#main') stopBattleLoop()
@@ -140,7 +217,8 @@ document.querySelectorAll('[data-character]').forEach((button) => {
       $('[data-step="character"]').classList.add('hidden')
       $('[data-step="name"]').classList.remove('hidden')
       $('#selected-character').src = characterAssets[selected]
-      $('#name').focus()
+      $('#name').focus({ preventScroll: true })
+      $('#setup').scrollTop = 0
     }, 720)
   })
 })
@@ -150,6 +228,7 @@ $('#back-to-characters').addEventListener('click', () => {
   $('[data-step="character"]').classList.remove('hidden')
   document.querySelectorAll('[data-character]').forEach((option) => option.classList.remove('is-muted', 'is-picked'))
   selected = null
+  $('#setup').scrollTop = 0
 })
 
 $('#name-form').addEventListener('submit', async (event) => {
@@ -239,6 +318,24 @@ function refreshProgress() {
   })
   profile.grade = Math.min(99, Math.max(1, total + 1))
   $('#grade').textContent = profile.grade
+  renderSkills()
+}
+
+function renderSkills() {
+  const bar = $('#skill-bar')
+  if (!bar || !profile) return
+  const level = Number(profile.grade || 1)
+  const skills = characterSkills[profile.characterKey] || characterSkills['character-1']
+  bar.innerHTML = skills.map((skill, index) => {
+    const unlocked = level >= skill.level
+    const unlockText = unlocked ? '전투 중 자동 발동' : `LV.${skill.level}에 해금`
+    return `<span class="skill-slot" style="--skill-color:${skill.color}">
+      <button class="skill-button ${unlocked ? 'is-unlocked' : 'is-locked'}" type="button" data-skill="${index}" aria-disabled="true" tabindex="0">
+        <span class="skill-orb">${index + 1}</span><b>${escapeHtml(skill.name)}</b><small>${unlocked ? 'AUTO' : `LV.${skill.level}`}</small><i class="skill-cooldown"></i>
+      </button>
+      <span class="skill-description" role="tooltip"><b>${escapeHtml(skill.name)}</b><em>${escapeHtml(unlockText)}</em>${escapeHtml(skill.description)}<small>기본 피해 ${skill.damage}${level >= 20 && unlocked ? ' · LV.20 강화됨' : ''}</small></span>
+    </span>`
+  }).join('')
 }
 
 function renderMain(entering = false) {
@@ -321,16 +418,18 @@ function parseGoals(value) {
   if (!value?.trim()) return []
   try {
     const parsed = JSON.parse(value)
-    if (Array.isArray(parsed)) return parsed.map(String).filter((goal) => goal.trim())
+    if (Array.isArray(parsed)) return parsed.map(String).filter((goal) => goal.trim()).slice(0, 6)
   } catch (_) {}
   return [value]
 }
 
 function renderGoals() {
-  $('#goal-cloud').innerHTML = `${goals.map((goal, index) => `<button class="goal-bubble goal-${index % 6}" data-goal="${index}" type="button" aria-label="${escapeHtml(goal)} 수정"><span>${escapeHtml(goal)}</span></button>`).join('')}
-    <button id="add-goal" class="goal-bubble add-goal goal-${goals.length % 6}" type="button"><b>＋</b><span>목표 추가</span></button>`
+  const canAdd = goals.length < 6
+  $('#goal-cloud').classList.toggle('is-full', !canAdd)
+  $('#goal-cloud').innerHTML = `${goals.map((goal, index) => `<button class="goal-bubble goal-${index % 6}" data-goal="${index}" type="button" title="${escapeHtml(goal)}" aria-label="${escapeHtml(goal)} 수정"><span>${escapeHtml(goal)}</span></button>`).join('')}
+    ${canAdd ? `<button id="add-goal" class="goal-bubble add-goal goal-${goals.length % 6}" type="button"><b>＋</b><span>목표 추가</span></button>` : ''}`
   document.querySelectorAll('[data-goal]').forEach((button) => button.addEventListener('click', () => openGoalEditor(Number(button.dataset.goal))))
-  $('#add-goal').addEventListener('click', () => openGoalEditor(-1))
+  $('#add-goal')?.addEventListener('click', () => openGoalEditor(-1))
 }
 
 function showEquipmentTooltip(index, anchor) {
@@ -373,6 +472,7 @@ $('#equipment-tooltip').addEventListener('mouseenter', () => window.clearTimeout
 $('#equipment-tooltip').addEventListener('mouseleave', () => hideEquipmentTooltip())
 
 function openGoalEditor(index) {
+  if (index < 0 && goals.length >= 6) return notify('목표는 최대 6개까지 추가할 수 있어요.')
   editingGoal = index
   $('#goal-editor-title').textContent = index < 0 ? '목표 추가' : '목표 수정'
   $('#goal-input').value = index < 0 ? '' : goals[index]
@@ -389,8 +489,16 @@ $('#goal-save').addEventListener('click', () => {
     $('#goal-input').focus()
     return
   }
+  if ([...value].length > 42) {
+    $('#goal-error').textContent = '목표는 42자 이내로 간단히 적어주세요.'
+    $('#goal-input').focus()
+    return
+  }
   const nextGoals = [...goals]
-  if (editingGoal < 0) nextGoals.push(value)
+  if (editingGoal < 0) {
+    if (nextGoals.length >= 6) return notify('목표는 최대 6개까지 추가할 수 있어요.')
+    nextGoals.push(value)
+  }
   else nextGoals[editingGoal] = value
   const encoded = JSON.stringify(nextGoals)
   if (encoded.length > 500) return notify('목표 전체 내용은 500자까지 저장할 수 있어요.')
@@ -678,158 +786,31 @@ function buildPrintResume() {
   $('#print-resume').innerHTML = `<header><p>RESUME</p><h1>${escapeHtml(profile.name)}</h1><strong>경력 · 경험 이력서</strong></header>${summary}${sections}<footer>작성일 ${new Date().toLocaleDateString('ko-KR')}</footer>`
 }
 
-$('#import').addEventListener('change', async (event) => {
-  const file = event.target.files?.[0]
-  if (!file) return
-  showImportProgress(file.name)
-  try {
-    importedText = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
-      ? await extractPdfText(file)
-      : await file.text()
-    if (!importedText.trim()) throw new Error('문서에서 읽을 수 있는 글자를 찾지 못했습니다.')
-    $('#import-preview').value = importedText.trim()
-    $('#import-progress').classList.add('hidden')
-    $('#import-preview-label').classList.remove('hidden')
-    $('#apply-import').disabled = false
-    $('#import-description').textContent = '추출 결과를 확인하고 적용하세요. 필요한 부분은 직접 고칠 수 있습니다.'
-  } catch (error) {
-    $('#import-editor').close()
-    notify(error.message || '파일을 불러오지 못했습니다.')
-  } finally {
-    event.target.value = ''
-  }
-})
-
-function showImportProgress(filename) {
-  importedText = ''
-  $('#import-description').textContent = filename
-  $('#import-progress').classList.remove('hidden')
-  $('#import-preview-label').classList.add('hidden')
-  $('#apply-import').disabled = true
-  updateImportProgress(0, '문서를 준비하고 있어요.')
-  $('#import-editor').showModal()
-}
-
-function updateImportProgress(progress, message, title = '문서를 읽는 중...') {
-  $('#import-progress-title').textContent = title
-  $('#import-progress-bar').style.width = `${Math.max(0, Math.min(100, progress))}%`
-  $('#import-progress-message').textContent = message
-}
-
-async function extractPdfText(file) {
-  updateImportProgress(8, 'PDF 분석 도구를 불러오고 있어요.')
-  const pdfjs = await import(PDFJS_URL)
-  pdfjs.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL
-  const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise
-  const pageCount = Math.min(pdf.numPages, 20)
-  const textPages = []
-  for (let pageNumber = 1; pageNumber <= pageCount; pageNumber += 1) {
-    updateImportProgress(10 + (pageNumber / pageCount) * 35, `${pageNumber} / ${pageCount} 페이지의 글자를 추출하고 있어요.`)
-    const page = await pdf.getPage(pageNumber)
-    const content = await page.getTextContent()
-    textPages.push(content.items.map((item) => item.str).join(' '))
-  }
-  const directText = textPages.join('\n\n').trim()
-  if (directText.replace(/\s/g, '').length >= 80) {
-    updateImportProgress(100, 'PDF 글자 추출을 완료했어요.', '텍스트 PDF 분석 완료')
-    return directText
-  }
-  updateImportProgress(48, '스캔본으로 판단해 한국어·영어 OCR을 준비합니다.', '스캔 PDF 감지')
-  const { createWorker } = await import(TESSERACT_URL)
-  const worker = await createWorker(['kor', 'eng'], 1, {
-    logger: (status) => {
-      if (status.status === 'recognizing text') {
-        const pageProgress = Number(status.progress || 0)
-        updateImportProgress(50 + pageProgress * 45, `스캔 이미지에서 글자를 찾는 중 ${Math.round(pageProgress * 100)}%`, 'OCR 스캔 중')
-      }
-    }
-  })
-  const ocrPages = []
-  try {
-    for (let pageNumber = 1; pageNumber <= pageCount; pageNumber += 1) {
-      updateImportProgress(50, `${pageNumber} / ${pageCount} 페이지를 선명한 이미지로 변환 중이에요.`, 'OCR 스캔 중')
-      const page = await pdf.getPage(pageNumber)
-      const viewport = page.getViewport({ scale: 2.2 })
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.floor(viewport.width)
-      canvas.height = Math.floor(viewport.height)
-      const context = canvas.getContext('2d', { alpha: false })
-      await page.render({ canvasContext: context, viewport }).promise
-      const result = await worker.recognize(canvas)
-      ocrPages.push(result.data.text)
-    }
-  } finally {
-    await worker.terminate()
-  }
-  updateImportProgress(100, '스캔 PDF의 글자를 모두 읽었어요.', 'OCR 완료')
-  return ocrPages.join('\n\n').trim()
-}
-
-$('#apply-import').addEventListener('click', () => {
-  const text = $('#import-preview').value.trim()
-  if (!text) return notify('적용할 이력서 내용이 없습니다.')
-  const restored = restoreResumeText(text)
-  if (!restored) storeRawResume(text)
-  refreshProgress()
-  $('#import-editor').close()
-  renderMain()
-  markDirty()
-  notify(restored ? 'TXT의 목표와 장비 표를 복원했어요.' : '추출한 원문을 커스텀 장비에 보관했어요.')
-})
-
-function restoreResumeText(text) {
-  const lines = text.replace(/\r/g, '').split('\n')
-  if (lines[0]?.trim() !== '자소서 키우기 이력서 TXT v1') return false
-  const nameLine = lines.find((line) => line.startsWith('이름\t'))
-  if (nameLine?.split('\t')[1]?.trim()) profile.name = nameLine.split('\t').slice(1).join('\t').trim().slice(0, 30)
-  const goalStart = lines.indexOf('[목표]')
-  const goalEnd = lines.indexOf('[/목표]')
-  if (goalStart >= 0 && goalEnd > goalStart) {
-    goals = lines.slice(goalStart + 1, goalEnd).filter((line) => line.startsWith('- ')).map((line) => line.slice(2).trim()).filter(Boolean)
-    profile.goals = JSON.stringify(goals)
-  }
-  for (let index = 0; index < lines.length; index += 1) {
-    if (!lines[index].startsWith('[장비]\t')) continue
-    const [, slotText, type, title, icon] = lines[index].split('\t')
-    const slotOrder = Number(slotText)
-    const end = lines.indexOf('[/장비]', index + 1)
-    if (end < 0 || !Number.isInteger(slotOrder) || slotOrder < 0 || slotOrder > 9) continue
-    const labels = (lines[index + 1] || '').split('\t').filter(Boolean)
-    const original = profile.items.find((item) => item.slotOrder === slotOrder)
-    if (!original || !labels.length) continue
-    const baseColumns = defaultColumns(type)
-    const columns = labels.map((label, columnIndex) => {
-      const matched = baseColumns.find((column) => column.label === label)
-      return matched || { key: `imported_${columnIndex}`, label, type: 'text' }
-    })
-    const rows = lines.slice(index + 2, end).filter((line) => line.trim()).map((line) => {
-      const values = line.split('\t')
-      return Object.fromEntries(columns.map((column, columnIndex) => [column.key, values[columnIndex] || '']))
-    })
-    Object.assign(original, { type: types.includes(type) ? type : 'CUSTOM', title: (title || original.title).slice(0, 40), icon: normalizeIconKey(icon || original.icon, slotOrder), enhancement: rows.length, content: JSON.stringify({ version: 2, columns, rows }) })
-    index = end
-  }
-  return true
-}
-
-function storeRawResume(text) {
-  const target = profile.items.find((item) => item.type === 'CUSTOM') || profile.items[profile.items.length - 1]
-  const columns = [{ key: 'source', label: '추출된 원문', type: 'textarea' }]
-  const rows = [{ source: text.slice(0, 9000) }]
-  Object.assign(target, { title: '불러온 이력서', icon: 'book', enhancement: 1, content: JSON.stringify({ version: 2, columns, rows }) })
-}
-
 function scheduleBattle() {
   if (battleTimer || battling || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
   battleTimer = window.setTimeout(() => {
     battleTimer = null
     startBattle()
-  }, 14000 + Math.random() * 10000)
+  }, 13000 + Math.random() * 8000)
 }
 
 function stopBattleLoop() {
   window.clearTimeout(battleTimer)
+  window.clearInterval(enemyAttackTimer)
+  window.clearTimeout(battleCleanupTimer)
+  window.clearTimeout(basicStrikeTimer)
+  window.clearTimeout(basicDamageTimer)
+  window.clearTimeout(battleGuideTimer)
+  autoSkillTimers.forEach((timer) => window.clearTimeout(timer))
+  autoSkillTimers = []
   battleTimer = null
+  enemyAttackTimer = null
+  battleCleanupTimer = null
+  basicStrikeTimer = null
+  basicDamageTimer = null
+  battleGuideTimer = null
+  basicAttackQueue = 0
+  basicAttackAnimating = false
 }
 
 function startBattle() {
@@ -838,39 +819,231 @@ function startBattle() {
   stopBattleLoop()
   const main = $('#main')
   const speech = $('#speech')
+  const level = Number(profile.grade || 1)
+  const enemyTier = Math.floor(Math.max(0, level) / 5)
+  enemyMaxHp = 150 + level * 20 + enemyTier * 75
+  enemyHp = enemyMaxHp
+  battleHeroHp = 100
+  enemyStunnedUntil = 0
+  basicAttackQueue = 0
+  basicAttackAnimating = false
+  basicComboStep = 0
+  lastBasicAttack = 0
   $('#hero-hp').style.width = '100%'
   $('#enemy-hp').style.width = '100%'
+  main.classList.remove('battle-guide-hidden')
+  $('#battle-guide').textContent = '준비! 스페이스바 또는 몬스터를 눌러 공격하세요.'
   main.classList.add('battle-warning')
-  speech.textContent = '앗, 방해 몬스터가 나타났어요!'
+  speech.textContent = '직접 공격해서 방해 몬스터를 물리쳐요!'
   window.setTimeout(() => {
+    if (!battling) return
     main.classList.remove('battle-warning')
     main.classList.add('battle-mode')
-  }, 800)
-  window.setTimeout(() => attack('hero', 58), 1800)
-  window.setTimeout(() => attack('enemy', 72), 2700)
-  window.setTimeout(() => attack('hero', 0), 3600)
-  window.setTimeout(() => {
-    main.classList.add('battle-victory')
-    speech.textContent = '승리! 방해를 이겨내고 다시 출발해요.'
-  }, 4300)
-  window.setTimeout(() => {
-    main.classList.remove('battle-mode', 'battle-victory')
-    speech.textContent = '오늘도 한 칸 성장해 볼까요?'
-    battling = false
-    scheduleBattle()
-  }, 5600)
+    $('#battle-guide').textContent = 'SPACE 또는 몬스터 터치로 기본 공격'
+    battleGuideTimer = window.setTimeout(() => main.classList.add('battle-guide-hidden'), 2200)
+    startEnemyCounterattack()
+    startAutoSkills()
+  }, 900)
 }
 
-function attack(attacker, remainingHp) {
+function startEnemyCounterattack() {
+  window.clearInterval(enemyAttackTimer)
+  enemyAttackTimer = window.setInterval(() => {
+    if (!battling || !$('#main').classList.contains('battle-mode') || Date.now() < enemyStunnedUntil) return
+    const previousHp = battleHeroHp
+    battleHeroHp = Math.max(35, battleHeroHp - 7)
+    $('#hero-hp').style.width = `${battleHeroHp}%`
+    const receivedDamage = previousHp - battleHeroHp
+    if (receivedDamage > 0) showCombatNumber('hero', `-${receivedDamage}`, 'received')
+    playAttackAnimation('enemy')
+  }, 3600)
+}
+
+function startAutoSkills() {
+  autoSkillTimers.forEach((timer) => window.clearTimeout(timer))
+  autoSkillTimers = []
+  const level = Number(profile.grade || 1)
+  const skills = characterSkills[profile.characterKey] || characterSkills['character-1']
+  skills.forEach((skill, index) => {
+    if (level < skill.level) return
+    const repeat = () => {
+      if (!battling) return
+      if ($('#main').classList.contains('battle-mode')) useSkill(index)
+      const timer = window.setTimeout(repeat, 9000 + index * 3500)
+      autoSkillTimers.push(timer)
+    }
+    const timer = window.setTimeout(repeat, 2300 + index * 2400)
+    autoSkillTimers.push(timer)
+  })
+}
+
+function basicAttack() {
+  if (!battling || !$('#main').classList.contains('battle-mode')) return
+  const now = performance.now()
+  if (now - lastBasicAttack < 55) return
+  lastBasicAttack = now
+  basicAttackQueue = Math.min(4, basicAttackQueue + 1)
+  processBasicAttackQueue()
+}
+
+function processBasicAttackQueue() {
+  if (basicAttackAnimating || basicAttackQueue <= 0 || !battling || enemyHp <= 0) return
+  basicAttackQueue -= 1
+  basicAttackAnimating = true
+  basicComboStep = (basicComboStep % 3) + 1
+  const comboStep = basicComboStep
+  const main = $('#main')
+  const strikeClass = `basic-strike-${comboStep}`
+  main.classList.remove('basic-strike', 'basic-strike-1', 'basic-strike-2', 'basic-strike-3')
+  void main.offsetWidth
+  main.classList.add('basic-strike', strikeClass)
+  const level = Number(profile.grade || 1)
+  basicDamageTimer = window.setTimeout(() => {
+    dealEnemyDamage(7 + Math.floor(level / 6), `${comboStep}타`, 'basic')
+  }, 105)
+  basicStrikeTimer = window.setTimeout(() => {
+    main.classList.remove('basic-strike', strikeClass)
+    basicAttackAnimating = false
+    processBasicAttackQueue()
+  }, comboStep === 3 ? 330 : 265)
+}
+
+function useSkill(index) {
+  const skills = characterSkills[profile.characterKey] || characterSkills['character-1']
+  const skill = skills[index]
+  const level = Number(profile.grade || 1)
+  if (!skill || level < skill.level || !battling || !$('#main').classList.contains('battle-mode')) return
+  const cooldownKey = `${profile.characterKey}:${index}`
+  const remaining = (skillCooldowns.get(cooldownKey) || 0) - Date.now()
+  if (remaining > 0) return
+  const cooldown = 6000 + index * 2500
+  skillCooldowns.set(cooldownKey, Date.now() + cooldown)
+  const button = $(`[data-skill="${index}"]`)
+  button?.classList.add('is-cooling')
+  if (button) button.style.setProperty('--cooldown', `${cooldown}ms`)
+  window.setTimeout(() => button?.classList.remove('is-cooling'), cooldown)
+  const enhanced = level >= 20
+  const levelBonus = 1 + Math.max(0, level - skill.level) * 0.025
+  const damage = Math.round(skill.damage * levelBonus * (enhanced ? 1.45 : 1))
+  const effect = $('#skill-effect')
+  effect.textContent = ''
+  effect.style.setProperty('--skill-color', skill.color)
+  const main = $('#main')
+  main.classList.remove('skill-cast', 'skill-1', 'skill-2', 'skill-3', 'skill-enhanced')
+  void main.offsetWidth
+  main.classList.add('skill-cast', `skill-${index + 1}`)
+  if (enhanced) main.classList.add('skill-enhanced')
+  applySkillEffect(skill, damage, enhanced, index)
+  window.setTimeout(() => main.classList.remove('skill-cast', `skill-${index + 1}`, 'skill-enhanced'), 950)
+}
+
+function applySkillEffect(skill, damage, enhanced, index) {
+  if (skill.effect === 'heal') {
+    const heal = enhanced ? 25 : 15
+    const previousHp = battleHeroHp
+    battleHeroHp = Math.min(100, battleHeroHp + heal)
+    $('#hero-hp').style.width = `${battleHeroHp}%`
+    const recoveredHp = battleHeroHp - previousHp
+    if (recoveredHp > 0) showCombatNumber('hero', `+${recoveredHp}`, 'heal')
+    dealEnemyDamage(damage, `${skill.name} · 체력 +${heal}`, `skill-${index + 1}`)
+    return
+  }
+  if (skill.effect === 'combo') {
+    const hitCount = enhanced ? 5 : 3
+    const hitDamage = Math.max(1, Math.round(damage / hitCount))
+    for (let hit = 0; hit < hitCount; hit += 1) {
+      const timer = window.setTimeout(() => dealEnemyDamage(hitDamage, `${skill.name} ${hit + 1}/${hitCount}`, `skill-${index + 1}`), hit * 170)
+      autoSkillTimers.push(timer)
+    }
+    return
+  }
+  const stunDuration = enhanced ? 6000 : 4000
+  enemyStunnedUntil = Date.now() + stunDuration
+  $('#main').classList.add('enemy-stunned')
+  window.setTimeout(() => $('#main').classList.remove('enemy-stunned'), stunDuration)
+  dealEnemyDamage(damage, `${skill.name} · ${stunDuration / 1000}초 기절`, `skill-${index + 1}`)
+}
+
+function dealEnemyDamage(damage, label, attackType) {
+  if (!battling || enemyHp <= 0) return
+  enemyHp = Math.max(0, enemyHp - damage)
+  $('#enemy-hp').style.width = `${(enemyHp / enemyMaxHp) * 100}%`
+  showCombatNumber('enemy', `-${damage}`, 'damage')
+  playAttackAnimation('hero', attackType)
+  if (enemyHp === 0) finishBattle()
+}
+
+function showCombatNumber(target, value, kind) {
+  const fighter = target === 'enemy' ? $('.enemy-fighter') : $('.hero-fighter')
+  if (!fighter) return
+  const number = document.createElement('span')
+  combatNumberSequence += 1
+  number.className = `combat-number ${kind}`
+  number.textContent = value
+  number.setAttribute('aria-hidden', 'true')
+  number.style.setProperty('--combat-lane', `${((combatNumberSequence % 3) - 1) * 9}px`)
+  fighter.appendChild(number)
+  number.addEventListener('animationend', () => number.remove(), { once: true })
+  window.setTimeout(() => number.remove(), 1200)
+}
+
+function playAttackAnimation(attacker, attackType = 'basic') {
   const main = $('#main')
   const attackerClass = attacker === 'hero' ? 'hero-attacks' : 'enemy-attacks'
-  const target = attacker === 'hero' ? $('#enemy-hp') : $('#hero-hp')
+  if (attacker === 'hero' && attackType === 'basic') {
+    main.classList.remove('enemy-hit')
+    void main.offsetWidth
+    main.classList.add('enemy-hit')
+    window.setTimeout(() => main.classList.remove('enemy-hit'), 150)
+    return
+  }
   main.classList.remove('hero-attacks', 'enemy-attacks')
   void main.offsetWidth
   main.classList.add(attackerClass)
-  target.style.width = `${remainingHp}%`
-  window.setTimeout(() => main.classList.remove(attackerClass), 620)
+  if (attackType === 'basic') $('#skill-effect').textContent = ''
+  window.setTimeout(() => main.classList.remove(attackerClass), 560)
 }
+
+function finishBattle() {
+  const main = $('#main')
+  window.clearInterval(enemyAttackTimer)
+  autoSkillTimers.forEach((timer) => window.clearTimeout(timer))
+  autoSkillTimers = []
+  window.clearTimeout(basicStrikeTimer)
+  window.clearTimeout(basicDamageTimer)
+  basicAttackQueue = 0
+  basicAttackAnimating = false
+  enemyAttackTimer = null
+  main.classList.add('battle-victory')
+  $('#battle-guide').textContent = '승리! 직접 방해 몬스터를 처치했어요.'
+  $('#speech').textContent = '승리! 성장한 힘이 느껴져요.'
+  battleCleanupTimer = window.setTimeout(() => {
+    main.classList.remove('battle-mode', 'battle-victory', 'battle-guide-hidden', 'skill-cast', 'skill-1', 'skill-2', 'skill-3', 'skill-enhanced', 'enemy-stunned', 'basic-attack', 'basic-strike', 'basic-strike-1', 'basic-strike-2', 'basic-strike-3', 'enemy-hit')
+    $('#speech').textContent = '오늘도 한 칸 성장해 볼까요?'
+    battling = false
+    enemyHp = 0
+    scheduleBattle()
+  }, 1900)
+}
+
+$('.enemy-fighter').addEventListener('pointerdown', (event) => {
+  event.preventDefault()
+  basicAttack()
+})
+
+$('#skill-bar').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-skill]')
+  if (!button) return
+  const skills = characterSkills[profile.characterKey] || characterSkills['character-1']
+  const skill = skills[Number(button.dataset.skill)]
+  notify(`${skill.name}: ${skill.description} 전투 중 자동으로 발동해요.`)
+})
+
+document.addEventListener('keydown', (event) => {
+  if (event.code !== 'Space' || event.target.matches('input, textarea, select') || document.querySelector('dialog[open]')) return
+  event.preventDefault()
+  basicAttack()
+})
 
 function notify(message) {
   const toast = $('#toast')

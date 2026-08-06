@@ -7,7 +7,7 @@
   <title>자소서 키우기</title>
   <link rel="stylesheet" href="/app.css">
 </head>
-<body>
+<body class="auth-checking">
 <main id="app">
   <section id="login" class="screen auth-screen">
     <div class="ambient" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
@@ -21,6 +21,7 @@
         <a class="oauth naver" href="/oauth2/authorization/naver"><span class="oauth-icon naver-icon">N</span><b>네이버로 시작하기</b><span>→</span></a>
         <a class="oauth google" href="/oauth2/authorization/google"><span class="oauth-icon google-icon">G</span><b>Google로 시작하기</b><span>→</span></a>
       </div>
+      <p id="auth-progress" class="auth-progress" role="status" aria-live="polite">로그인 상태를 확인하고 있어요...</p>
       <p class="auth-note">로그인하고 저장한 모험을 언제든 이어가세요.</p>
     </div>
   </section>
@@ -29,41 +30,51 @@
     <div class="setup-card">
       <div class="step character-step" data-step="character">
         <p class="kicker">CHOOSE YOUR PARTNER</p>
-        <h1>함께할 캐릭터를 선택하세요</h1>
-        <p class="subtitle">당신의 이야기를 옆에서 응원해 줄 모험 파트너예요.</p>
+        <h1>어떤 모습으로 성장하고 싶나요?</h1>
+        <p class="subtitle">지금 가장 키우고 싶은 역량을 대표할 성장 파트너를 선택해 주세요.</p>
         <div class="characters">
-          <button class="character-option" data-character="character-1" type="button">
+          <button class="character-option" data-character="character-1" type="button" title="전공 수업, 학점, 연구와 전공 프로젝트를 집중 관리해요. 추천 목표: 전공 프로젝트 완성, 학점 향상, 논문 읽기">
             <span class="character-glow"></span>
             <img src="/assets/fox.png" alt="여우 모험가 캐릭터">
             <span class="character-name">여우비</span>
-            <small>용감한 길잡이</small>
+            <strong class="character-type">전공 성장형</strong>
+            <small class="character-focus">학업 · 연구 · 전공 프로젝트</small>
+            <small class="character-goals">프로젝트 완성 · 학점 향상</small>
           </button>
-          <button class="character-option" data-character="character-2" type="button">
+          <button class="character-option" data-character="character-2" type="button" title="인턴, 현장실습, 아르바이트와 팀 프로젝트 경험을 키워요. 추천 목표: 현장실습 지원, 협업 프로젝트 참여, 포트폴리오 제작">
             <span class="character-glow"></span>
             <img src="/assets/drop.png" alt="물방울 캐릭터">
             <span class="character-name">방울이</span>
-            <small>통통 튀는 응원가</small>
+            <strong class="character-type">실무 경험형</strong>
+            <small class="character-focus">인턴 · 현장실습 · 팀 프로젝트</small>
+            <small class="character-goals">현장실습 지원 · 포트폴리오</small>
           </button>
-          <button class="character-option" data-character="character-3" type="button">
+          <button class="character-option" data-character="character-3" type="button" title="자격증, 어학 점수와 각종 시험을 계획적으로 준비해요. 추천 목표: 자격증 취득, 토익 점수 달성, 시험 일정 관리">
             <span class="character-glow"></span>
             <img src="/assets/rabbit.png" alt="토끼 모험가 캐릭터">
             <span class="character-name">달콩이</span>
-            <small>반짝이는 응원가</small>
+            <strong class="character-type">자격 완성형</strong>
+            <small class="character-focus">자격증 · 어학 · 시험 준비</small>
+            <small class="character-goals">자격증 취득 · 점수 달성</small>
           </button>
-          <button class="character-option" data-character="character-4" type="button">
+          <button class="character-option" data-character="character-4" type="button" title="공모전, 해커톤, 대외활동, 동아리와 학생회에 도전해요. 추천 목표: 공모전 출전, 동아리 프로젝트 수행, 교내 프로그램 참여">
             <span class="character-glow"></span>
             <img src="/assets/sprout.png" alt="새싹 모험가 캐릭터">
             <span class="character-name">새싹이</span>
-            <small>꾸준한 성장가</small>
+            <strong class="character-type">도전 활동형</strong>
+            <small class="character-focus">공모전 · 해커톤 · 대외활동</small>
+            <small class="character-goals">공모전 출전 · 교내 활동</small>
           </button>
-          <button class="character-option" data-character="character-5" type="button">
+          <button class="character-option" data-character="character-5" type="button" title="아직 방향을 정하지 않았거나 여러 역량을 고르게 쌓고 싶을 때 좋아요. 추천 목표: 학기 성장 계획, 관심 분야 탐색, 활동 기록 습관 만들기">
             <span class="character-glow"></span>
             <img src="/assets/dragon.png" alt="아기 용 모험가 캐릭터">
             <span class="character-name">루미</span>
-            <small>씩씩한 도전자</small>
+            <strong class="character-type">균형 성장형</strong>
+            <small class="character-focus">학업 · 경험 · 진로 탐색</small>
+            <small class="character-goals">성장 계획 · 기록 습관</small>
           </button>
         </div>
-        <p class="selection-hint">캐릭터를 눌러 선택해 주세요</p>
+        <p class="selection-hint">선택한 성장 방향은 언제든 다시 바꿀 수 있어요.</p>
       </div>
 
       <div class="step name-step hidden" data-step="name">
@@ -88,6 +99,7 @@
     </div>
     <header class="game-header">
       <a class="mini-logo" href="/">자소서 <em>키우기</em></a>
+      <nav id="skill-bar" class="skill-bar" aria-label="캐릭터 전투 스킬"></nav>
       <div class="header-actions">
         <span class="save-state" id="save-state">모험 기록이 안전해요</span>
         <a class="logout" href="/logout">로그아웃</a>
@@ -121,6 +133,8 @@
               <span class="enemy-shadow"></span>
             </div>
             <div class="battle-flash" aria-hidden="true">⚡</div>
+            <div id="skill-effect" class="skill-effect" aria-hidden="true"></div>
+            <p id="battle-guide" class="battle-guide">스페이스바 또는 몬스터를 눌러 공격!</p>
           </div>
         </div>
       </section>
@@ -136,7 +150,6 @@
               <button id="export-pdf" type="button" title="인쇄 창에서 PDF로 저장">PDF 저장</button>
             </div>
           </div>
-          <label title="TXT 또는 PDF 이력서 불러오기">불러오기<input id="import" type="file" accept="text/plain,application/pdf,.txt,.pdf"></label>
         </div>
       </section>
       </section>
@@ -175,19 +188,9 @@
 <dialog id="goal-editor" class="goal-dialog">
   <form method="dialog" class="goal-form">
     <div class="editor-head"><div><span>NEXT QUEST</span><h2 id="goal-editor-title">목표 추가</h2><p>작성한 목표는 캐릭터 주변의 말풍선으로 나타납니다.</p></div><button class="dialog-close" value="cancel" aria-label="목표 창 닫기">×</button></div>
-    <label>앞으로의 목표<textarea id="goal-input" maxlength="180" rows="4" placeholder="이루고 싶은 목표를 적어주세요."></textarea></label>
+    <label>앞으로의 목표<textarea id="goal-input" maxlength="42" rows="3" placeholder="42자 이내의 목표를 적어주세요. (최대 6개)"></textarea></label>
     <p id="goal-error" class="form-error" role="alert"></p>
     <div class="goal-dialog-actions"><button id="delete-goal" class="danger-button hidden" type="button">목표 삭제</button><span></span><button value="cancel" class="secondary-button">취소</button><button id="goal-save" class="primary-button" type="button">말풍선 띄우기</button></div>
-  </form>
-</dialog>
-
-<dialog id="import-editor" class="import-dialog">
-  <form method="dialog" class="import-form">
-    <div class="editor-head"><div><span>RESUME SCAN</span><h2>이력서 불러오기</h2><p id="import-description">추출한 내용을 확인한 뒤 현재 장비에 적용하세요.</p></div><button class="dialog-close" value="cancel" aria-label="불러오기 창 닫기">×</button></div>
-    <div id="import-progress" class="import-progress hidden"><span class="scan-icon">▤</span><b id="import-progress-title">문서를 읽는 중...</b><div class="progress-track"><i id="import-progress-bar"></i></div><small id="import-progress-message">파일을 분석하고 있어요.</small></div>
-    <label id="import-preview-label">추출된 이력서 내용<textarea id="import-preview" rows="14" placeholder="불러온 텍스트가 여기에 표시됩니다."></textarea></label>
-    <div class="import-note">직접 내보낸 TXT는 목표와 장비 표로 복원됩니다. 일반 TXT·PDF는 원문을 ‘불러온 이력서’ 커스텀 장비에 안전하게 보관합니다.</div>
-    <menu><button value="cancel" class="secondary-button">취소</button><button id="apply-import" class="primary-button" type="button">이력서에 적용</button></menu>
   </form>
 </dialog>
 
