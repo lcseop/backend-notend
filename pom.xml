@@ -11,8 +11,8 @@
     <groupId>com.startpath</groupId>
     <artifactId>inventory-resume</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>inventory-resume</name>
-    <description>Game inventory resume service</description>
+    <name>자소서 키우기</name>
+    <description>게임 인벤토리 형식으로 자소서를 성장시키는 서비스</description>
     <properties>
         <java.version>21</java.version>
     </properties>
