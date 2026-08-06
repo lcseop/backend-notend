@@ -1,0 +1,16 @@
+진행 상황도
+1.
+Spring Boot 4.1.0 / Java 21 프로젝트 구조
+JPA 엔티티와 PostgreSQL 스키마
+Flyway 초기 마이그레이션
+Google·카카오·네이버 OAuth2 설정
+로그인 → 캐릭터 선택 → 이름 입력 → 메인 화면
+기본 인벤토리 슬롯 5개와 커스텀 슬롯 5개
+슬롯 편집, 강화 수치, 스크롤 툴팁
+사용자 프로필 저장·조회 API
+JSON 가져오기·내보내기
+CSV 내보내기
+입력값 검증 및 예외 응답
+Dockerfile과 PostgreSQL 포함 Docker Compose
+AWS ECS·RDS·ALB·Secrets Manager 배포 방향 문서화
+기본 애플리케이션 컨텍스트 테스트 작성
