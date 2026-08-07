@@ -19,8 +19,8 @@ public final class ProfileDtos {
         }
         public static ProfileResponse from(Profile p) { return from(p, 0); }
         public static ProfileResponse from(Profile p, int questExperience) {
-            int bonus = questExperience / 100;
-            return new ProfileResponse(p.getId(), p.getName(), p.getCharacterKey(), Math.min(99, p.getGrade() + bonus), p.getGoals(), p.getUpdatedAt(),
+            int bonus = LevelPolicy.questBonusLevel(questExperience);
+            return new ProfileResponse(p.getId(), p.getName(), p.getCharacterKey(), LevelPolicy.finalLevel(p.getGrade(), questExperience), p.getGoals(), p.getUpdatedAt(),
                 p.getItems().stream().map(ItemResponse::from).toList(), p.getGrade(), questExperience, bonus);
         }
     }

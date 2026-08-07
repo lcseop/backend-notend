@@ -58,8 +58,7 @@ public class ProfileService {
     }
 
     private int calculateSpecLevel(List<ItemRequest> items) {
-        long enhancementTotal = items.stream().mapToLong(ItemRequest::enhancement).sum();
-        return (int) Math.min(99, Math.max(1, enhancementTotal + 1));
+        return LevelPolicy.specLevel(items.stream().mapToInt(ItemRequest::enhancement));
     }
 
     private ProfileResponse response(Profile profile) {
