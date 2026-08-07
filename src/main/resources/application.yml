@@ -49,6 +49,10 @@ spring:
             user-name-attribute: response
 server:
   forward-headers-strategy: framework
+  compression:
+    enabled: true
+    min-response-size: 1KB
+    mime-types: text/html,text/css,application/javascript,application/json,image/svg+xml
 management:
   endpoints.web.exposure.include: health,info
   endpoint.health.probes.enabled: true
@@ -60,3 +64,4 @@ quest:
     command: ${OCR_COMMAND:tesseract}
     languages: ${OCR_LANGUAGES:kor+eng}
     timeout-seconds: ${OCR_TIMEOUT_SECONDS:30}
+    max-concurrent: ${OCR_MAX_CONCURRENT:2}

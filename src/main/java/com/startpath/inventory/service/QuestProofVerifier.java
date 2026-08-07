@@ -29,14 +29,18 @@ public class QuestProofVerifier {
     );
 
     private final OcrClient ocr;
+    private final Map<QuestType, double[]> referenceSignatures;
 
-    public QuestProofVerifier(OcrClient ocr) { this.ocr = ocr; }
+    public QuestProofVerifier(OcrClient ocr) {
+        this.ocr = ocr;
+        this.referenceSignatures = loadReferenceSignatures();
+    }
 
     public VerificationResult verify(QuestType type, MultipartFile proof) {
         ValidImage submitted = readAndValidate(proof);
         String recognized = normalize(ocr.recognize(submitted.image()));
         double ocrScore = keywordScore(type, recognized);
-        double visualScore = visualSimilarity(submitted.image(), reference(type));
+        double visualScore = visualSimilarity(submitted.image(), referenceSignatures.get(type));
         double totalScore = ocrScore * 0.8 + visualScore * 0.2;
         if (ocrScore < 0.5 || visualScore < 0.35 || totalScore < 0.58) {
             throw new QuestVerificationException("퀘스트 화면과 충분히 유사하지 않습니다. 완료 화면 전체가 보이도록 다시 캡처해 주세요.");
@@ -82,14 +86,18 @@ public class QuestProofVerifier {
         }
     }
 
-    private BufferedImage reference(QuestType type) {
-        try (InputStream input = new ClassPathResource(REFERENCES.get(type)).getInputStream()) {
-            BufferedImage image = ImageIO.read(input);
-            if (image == null) throw new IOException("invalid reference image");
-            return image;
-        } catch (IOException exception) {
-            throw new IllegalStateException("퀘스트 기준 이미지를 불러오지 못했습니다.", exception);
-        }
+    private Map<QuestType, double[]> loadReferenceSignatures() {
+        EnumMap<QuestType, double[]> signatures = new EnumMap<>(QuestType.class);
+        REFERENCES.forEach((type, path) -> {
+            try (InputStream input = new ClassPathResource(path).getInputStream()) {
+                BufferedImage image = ImageIO.read(input);
+                if (image == null) throw new IOException("invalid reference image");
+                signatures.put(type, signature(image));
+            } catch (IOException exception) {
+                throw new IllegalStateException("퀘스트 기준 이미지를 불러오지 못했습니다: " + path, exception);
+            }
+        });
+        return Collections.unmodifiableMap(signatures);
     }
 
     private double keywordScore(QuestType type, String recognized) {
@@ -98,11 +106,10 @@ public class QuestProofVerifier {
         return (double) matched / groups.size();
     }
 
-    private double visualSimilarity(BufferedImage first, BufferedImage second) {
+    private double visualSimilarity(BufferedImage first, double[] referenceSignature) {
         double[] a = signature(first);
-        double[] b = signature(second);
         double difference = 0;
-        for (int i = 0; i < a.length; i++) difference += Math.abs(a[i] - b[i]);
+        for (int i = 0; i < a.length; i++) difference += Math.abs(a[i] - referenceSignature[i]);
         return Math.max(0, 1 - difference / a.length / 255.0);
     }
 

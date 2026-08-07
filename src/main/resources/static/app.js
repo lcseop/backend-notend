@@ -1,4 +1,5 @@
 const $ = (selector) => document.querySelector(selector)
+const api = window.apiClient
 
 // 브라우저의 기본 드래그 미리보기(이미지/링크가 복사되는 듯한 잔상)는 막고,
 // 정렬 기능처럼 명시적으로 draggable=true인 요소만 드래그를 허용합니다.
@@ -402,13 +403,11 @@ async function load() {
     return
   }
   try {
-    const response = await fetch('/api/profile')
-    if (response.status === 401 || response.redirected) return show('#login')
-    if (response.status === 404) return show('#setup')
-    if (!response.ok) throw new Error('프로필을 불러오지 못했습니다.')
-    profile = await response.json()
+    profile = await api.getJson('/api/profile', { fallbackMessage: '프로필을 불러오지 못했습니다.' })
     renderMain()
   } catch (error) {
+    if (error.status === 401) return show('#login')
+    if (error.status === 404) return show('#setup')
     show('#login')
     notify(error.message || '서버에 연결할 수 없습니다.')
   }
@@ -930,16 +929,16 @@ $('#school-quest-submit').addEventListener('click', async () => {
     const formData = new FormData()
     formData.append('questType', quest.key)
     formData.append('proof', file)
-    const response = await fetch('/api/quests/verify', { method: 'POST', body: formData })
-    if (!response.ok) {
-      const errorBody = await response.json().catch(() => ({}))
-      if (response.status === 401) throw new Error(errorBody.message || '로그인 상태를 확인한 뒤 다시 시도해 주세요.')
-      if (response.status === 409) throw new Error(errorBody.message || '이미 사용한 인증 이미지예요.')
-      if (response.status === 422) throw new Error(errorBody.message || '완료 화면 전체가 보이도록 다시 캡처해 주세요.')
-      if (response.status === 503) throw new Error(errorBody.message || '화면 검사 기능을 잠시 사용할 수 없어요.')
-      throw new Error(errorBody.message || '이미지를 확인하지 못했어요. 완료 화면이 잘 보이게 다시 촬영해 주세요.')
-    }
-    const result = await response.json()
+    const result = await api.postForm('/api/quests/verify', formData, {
+      timeoutMs: 45000,
+      fallbackMessage: '이미지를 확인하지 못했어요. 완료 화면이 잘 보이게 다시 촬영해 주세요.',
+      statusMessages: {
+        401: '로그인 상태를 확인한 뒤 다시 시도해 주세요.',
+        409: '이미 사용한 인증 이미지예요.',
+        422: '완료 화면 전체가 보이도록 다시 캡처해 주세요.',
+        503: '화면 검사 기능을 잠시 사용할 수 없어요.'
+      }
+    })
     if (result.verified === false) throw new Error(result.message || '완료 화면과 일치하지 않아요. 안내된 화면을 다시 확인해 주세요.')
     const progress = result.progress || {}
     const nextGrade = Number(progress.finalLevel ?? result.grade ?? result.level)
@@ -1030,13 +1029,16 @@ function renderGoals() {
   const canAdd = goals.length < 6
   $('#goal-cloud').classList.toggle('is-full', !canAdd)
   $('#goal-cloud').innerHTML = goals.map((goal, index) => `<button class="goal-bubble goal-${index % 6}" data-goal="${index}" type="button" title="${escapeHtml(goal)}" aria-label="${escapeHtml(goal)} 수정"><span>${escapeHtml(goal)}</span></button>`).join('')
-  document.querySelectorAll('[data-goal]').forEach((button) => button.addEventListener('click', () => openGoalEditor(Number(button.dataset.goal))))
   $('#add-goal').disabled = !canAdd
   $('#add-goal').setAttribute('aria-label', canAdd ? '목표 추가' : '목표는 최대 6개까지 추가할 수 있어요')
   $('#add-goal').title = canAdd ? '새 목표 추가' : '목표는 최대 6개까지 추가할 수 있어요'
 }
 
 $('#add-goal').addEventListener('click', () => openGoalEditor(-1))
+$('#goal-cloud').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-goal]')
+  if (button) openGoalEditor(Number(button.dataset.goal))
+})
 
 function showEquipmentTooltip(index, anchor) {
   window.clearTimeout(tooltipHideTimer)
@@ -1298,16 +1300,7 @@ async function saveProfile() {
     window.localStorage.setItem('resume-preview-profile', JSON.stringify(profile))
     return
   }
-  const response = await fetch('/api/profile', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(profile)
-  })
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({}))
-    throw new Error(body.message || '저장하지 못했습니다.')
-  }
-  profile = await response.json()
+  profile = await api.putJson('/api/profile', profile, { fallbackMessage: '저장하지 못했습니다.' })
 }
 
 $('#open-resume-export').addEventListener('click', () => {
@@ -1370,18 +1363,19 @@ async function openCoverLetterScreen() {
       const previewData = window.localStorage.getItem('resume-preview-cover-letter')
       coverLetter = previewData ? normalizeCoverLetter(JSON.parse(previewData)) : emptyCoverLetter()
     } else {
-      const response = await fetch('/api/cover-letter')
-      if (response.status === 404) coverLetter = emptyCoverLetter()
-      else {
-        if (!response.ok) throw new Error(await apiErrorMessage(response, '자기소개서를 불러오지 못했어요.'))
-        coverLetter = normalizeCoverLetter(await response.json())
-      }
+      coverLetter = normalizeCoverLetter(await api.getJson('/api/cover-letter', { fallbackMessage: '자기소개서를 불러오지 못했어요.' }))
     }
     coverLetterLoaded = true
     coverLetterDirty = false
     renderCoverLetter()
   } catch (error) {
-    coverLetter = emptyCoverLetter()
+    if (error.status === 404) {
+      coverLetter = emptyCoverLetter()
+      coverLetterLoaded = true
+      coverLetterDirty = false
+      renderCoverLetter()
+      return
+    }
     renderCoverLetter()
     $('#cover-save-state').textContent = '불러오기 실패'
     notify(error.message)
@@ -1504,13 +1498,7 @@ async function flushCoverLetterSave({ forDownload = false } = {}) {
       window.localStorage.setItem('resume-preview-cover-letter', snapshot)
       return { ...payload, updatedAt: new Date().toISOString() }
     }
-    const response = await fetch('/api/cover-letter', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: snapshot
-    })
-    if (!response.ok) throw new Error(await apiErrorMessage(response, '자기소개서를 저장하지 못했어요.'))
-    return response.json()
+    return api.putJson('/api/cover-letter', snapshot, { fallbackMessage: '자기소개서를 저장하지 못했어요.' })
   })()
   try {
     const saved = await coverSavePromise
@@ -1540,14 +1528,6 @@ async function flushProfileBeforeDownload() {
   $('#save-state').textContent = '입력 즉시 저장됨'
 }
 
-async function apiErrorMessage(response, fallback) {
-  const body = await response.json().catch(() => ({}))
-  if (response.status === 401) return '로그인이 만료되었습니다. 다시 로그인해 주세요.'
-  if (response.status === 404) return body.message || '저장된 문서 내용을 찾을 수 없어요.'
-  if (response.status >= 500) return body.message || '서버에서 문서를 만들지 못했어요. 잠시 후 다시 시도해 주세요.'
-  return body.message || fallback
-}
-
 async function downloadGeneratedDocument(kind, format, button) {
   const isCoverLetter = kind === 'cover-letter'
   const hasResumeContent = profile.items.some((item) => filledRows(parseTable(item)).length)
@@ -1566,9 +1546,11 @@ async function downloadGeneratedDocument(kind, format, button) {
       const saved = await flushCoverLetterSave({ forDownload: true })
       if (!saved) return
     } else await flushProfileBeforeDownload()
-    const response = await fetch(`/api/documents/${kind}.${format}`)
-    if (!response.ok) throw new Error(await apiErrorMessage(response, '문서를 다운로드하지 못했어요.'))
-    const blob = await response.blob()
+    const blob = await api.getBlob(`/api/documents/${kind}.${format}`, {
+      timeoutMs: 60000,
+      fallbackMessage: '문서를 다운로드하지 못했어요.',
+      statusMessages: { 404: '저장된 문서 내용을 찾을 수 없어요.', 500: '서버에서 문서를 만들지 못했어요. 잠시 후 다시 시도해 주세요.' }
+    })
     if (!blob.size) throw new Error('다운로드한 문서가 비어 있어요. 다시 시도해 주세요.')
     const baseName = isCoverLetter ? coverLetter.title : `${profile.name}-이력서`
     downloadBlob(blob, `${safeFilename(baseName)}.${format}`)

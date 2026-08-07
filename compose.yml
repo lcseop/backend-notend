@@ -22,5 +22,9 @@ services:
       KAKAO_CLIENT_SECRET: ${KAKAO_CLIENT_SECRET:-change-me}
       NAVER_CLIENT_ID: ${NAVER_CLIENT_ID:-change-me}
       NAVER_CLIENT_SECRET: ${NAVER_CLIENT_SECRET:-change-me}
+      OCR_COMMAND: ${OCR_COMMAND:-tesseract}
+      OCR_LANGUAGES: ${OCR_LANGUAGES:-kor+eng}
+      OCR_TIMEOUT_SECONDS: ${OCR_TIMEOUT_SECONDS:-30}
+      OCR_MAX_CONCURRENT: ${OCR_MAX_CONCURRENT:-2}
     depends_on: {db: {condition: service_healthy}}
 volumes: {inventory-postgres-data: {}}

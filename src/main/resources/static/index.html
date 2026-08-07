@@ -36,7 +36,7 @@
         <div class="characters">
           <button class="character-option" data-character="character-1" type="button" title="전공 수업, 학점, 연구와 전공 프로젝트를 집중 관리해요. 추천 목표: 전공 프로젝트 완성, 학점 향상, 논문 읽기">
             <span class="character-glow"></span>
-            <img src="/assets/fox.png" alt="여우 모험가 캐릭터">
+            <img src="/assets/fox.png" alt="여우 모험가 캐릭터" loading="lazy" decoding="async">
             <span class="character-name">여우비</span>
             <strong class="character-type">전공 성장형</strong>
             <small class="character-focus">학업 · 연구 · 전공 프로젝트</small>
@@ -44,7 +44,7 @@
           </button>
           <button class="character-option" data-character="character-2" type="button" title="인턴, 현장실습, 아르바이트와 팀 프로젝트 경험을 키워요. 추천 목표: 현장실습 지원, 협업 프로젝트 참여, 포트폴리오 제작">
             <span class="character-glow"></span>
-            <img src="/assets/drop.png" alt="물방울 캐릭터">
+            <img src="/assets/drop.png" alt="물방울 캐릭터" loading="lazy" decoding="async">
             <span class="character-name">방울이</span>
             <strong class="character-type">실무 경험형</strong>
             <small class="character-focus">인턴 · 현장실습 · 팀 프로젝트</small>
@@ -52,7 +52,7 @@
           </button>
           <button class="character-option" data-character="character-3" type="button" title="자격증, 어학 점수와 각종 시험을 계획적으로 준비해요. 추천 목표: 자격증 취득, 토익 점수 달성, 시험 일정 관리">
             <span class="character-glow"></span>
-            <img src="/assets/rabbit.png" alt="토끼 모험가 캐릭터">
+            <img src="/assets/rabbit.png" alt="토끼 모험가 캐릭터" loading="lazy" decoding="async">
             <span class="character-name">달콩이</span>
             <strong class="character-type">자격 완성형</strong>
             <small class="character-focus">자격증 · 어학 · 시험 준비</small>
@@ -60,7 +60,7 @@
           </button>
           <button class="character-option" data-character="character-4" type="button" title="공모전, 해커톤, 대외활동, 동아리와 학생회에 도전해요. 추천 목표: 공모전 출전, 동아리 프로젝트 수행, 교내 프로그램 참여">
             <span class="character-glow"></span>
-            <img src="/assets/sprout.png" alt="새싹 모험가 캐릭터">
+            <img src="/assets/sprout.png" alt="새싹 모험가 캐릭터" loading="lazy" decoding="async">
             <span class="character-name">새싹이</span>
             <strong class="character-type">도전 활동형</strong>
             <small class="character-focus">공모전 · 해커톤 · 대외활동</small>
@@ -68,7 +68,7 @@
           </button>
           <button class="character-option" data-character="character-5" type="button" title="아직 방향을 정하지 않았거나 여러 역량을 고르게 쌓고 싶을 때 좋아요. 추천 목표: 학기 성장 계획, 관심 분야 탐색, 활동 기록 습관 만들기">
             <span class="character-glow"></span>
-            <img src="/assets/dragon.png" alt="아기 용 모험가 캐릭터">
+            <img src="/assets/dragon.png" alt="아기 용 모험가 캐릭터" loading="lazy" decoding="async">
             <span class="character-name">루미</span>
             <strong class="character-type">균형 성장형</strong>
             <small class="character-focus">학업 · 경험 · 진로 탐색</small>
@@ -133,7 +133,7 @@
             <div class="fighter enemy-fighter" aria-hidden="true">
               <span class="battle-name">방해 몬스터</span>
               <span class="hp-bar"><i id="enemy-hp"></i></span>
-              <img class="enemy-character" src="/assets/enemy.png" alt="방해 몬스터">
+              <img class="enemy-character" src="/assets/enemy.png" alt="방해 몬스터" loading="lazy" decoding="async">
               <span class="enemy-shadow"></span>
             </div>
             <div class="battle-flash" aria-hidden="true">⚡</div>
@@ -293,7 +293,7 @@
         <p>마지막 안내 화면과 같은 페이지가 보이도록 캡처해 올려주세요.</p>
         <label class="school-proof-upload" for="school-quest-file">
           <input id="school-quest-file" type="file" accept="image/png,image/jpeg">
-          <span aria-hidden="true">＋</span><b>스크린샷 선택 또는 붙여넣기</b><small>PNG, JPG, WEBP · Ctrl+V</small>
+          <span aria-hidden="true">＋</span><b>스크린샷 선택 또는 붙여넣기</b><small>PNG, JPG · Ctrl+V</small>
         </label>
         <img id="school-proof-preview" class="school-proof-preview hidden" alt="선택한 인증 이미지 미리보기">
         <p class="school-quest-privacy">이름·학번 등 개인정보는 가리고 올려주세요.</p>
@@ -304,6 +304,7 @@
   </form>
 </dialog>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="/api-client.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

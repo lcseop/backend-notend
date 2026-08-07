@@ -8,6 +8,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.time.Duration;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
 @Component
@@ -15,18 +16,30 @@ public class TesseractOcrClient implements OcrClient {
     private final String command;
     private final String languages;
     private final Duration timeout;
+    private final Semaphore slots;
 
     public TesseractOcrClient(
         @Value("${quest.ocr.command:tesseract}") String command,
         @Value("${quest.ocr.languages:kor+eng}") String languages,
-        @Value("${quest.ocr.timeout-seconds:30}") long timeoutSeconds) {
+        @Value("${quest.ocr.timeout-seconds:30}") long timeoutSeconds,
+        @Value("${quest.ocr.max-concurrent:2}") int maxConcurrent) {
         this.command = command;
         this.languages = languages;
         this.timeout = Duration.ofSeconds(timeoutSeconds);
+        this.slots = new Semaphore(Math.max(1, maxConcurrent), true);
     }
 
     @Override
     public String recognize(BufferedImage image) {
+        if (!slots.tryAcquire()) throw new OcrUnavailableException("현재 OCR 요청이 많습니다. 잠시 후 다시 시도해 주세요.");
+        try {
+            return recognizeWithProcess(image);
+        } finally {
+            slots.release();
+        }
+    }
+
+    private String recognizeWithProcess(BufferedImage image) {
         Path imageFile = null;
         Path outputBase = null;
         Path logFile = null;
