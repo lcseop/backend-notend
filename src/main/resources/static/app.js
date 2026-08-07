@@ -423,7 +423,7 @@ function previewProfile() {
   items[1].content = JSON.stringify({ version: 2, columns: defaultColumns('CAREER'), rows: [
     { organization: '교내 해커톤', role: '프론트엔드', startDate: '2026-07-01', endDate: '2026-08-06', details: '반응형 화면과 캐릭터 상호작용 구현' }
   ] })
-  return { name: '모험가', characterKey: 'character-1', grade: 1, goals: JSON.stringify(['나만의 강점을 발견하기', '꾸준히 성장하는 개발자 되기', '팀과 함께 서비스를 완성하기']), items }
+  return { name: '모험가', characterKey: 'character-1', grade: 1, specLevel: 1, questBonusLevel: 0, questExperience: 0, goals: JSON.stringify(['나만의 강점을 발견하기', '꾸준히 성장하는 개발자 되기', '팀과 함께 서비스를 완성하기']), items }
 }
 
 function show(id) {
@@ -467,7 +467,7 @@ $('#name-form').addEventListener('submit', async (event) => {
   event.preventDefault()
   const name = $('#name').value.trim()
   if (!selected || !name) return notify('캐릭터와 이름을 입력해 주세요.')
-  profile = { name, characterKey: selected, grade: 1, goals: '', items: seedItems() }
+  profile = { name, characterKey: selected, grade: 1, specLevel: 1, questBonusLevel: 0, questExperience: 0, goals: '', items: seedItems() }
   const button = $('#start')
   button.disabled = true
   button.querySelector('span').textContent = '모험 준비 중...'
@@ -548,7 +548,9 @@ function refreshProgress() {
     item.enhancement = filledRows(parseTable(item)).length
     total += item.enhancement
   })
-  profile.grade = Math.min(99, Math.max(1, total + 1))
+  profile.specLevel = Math.min(99, Math.max(1, total + 1))
+  profile.questBonusLevel = Math.max(0, Number(profile.questBonusLevel || 0))
+  profile.grade = Math.min(99, profile.specLevel + profile.questBonusLevel)
   $('#grade').textContent = profile.grade
   renderSkills()
 }
@@ -837,13 +839,13 @@ function clearSchoolQuestProof() {
 
 function setSchoolQuestProof(file, source = '선택한') {
   if (!file) return false
-  const allowed = ['image/png', 'image/jpeg', 'image/webp']
+  const allowed = ['image/png', 'image/jpeg']
   if (!allowed.includes(file.type)) {
-    $('#school-quest-status').textContent = 'PNG, JPG 또는 WEBP 이미지만 올릴 수 있어요.'
+    $('#school-quest-status').textContent = 'PNG 또는 JPG 이미지만 올릴 수 있어요.'
     return false
   }
-  if (file.size > 10 * 1024 * 1024) {
-    $('#school-quest-status').textContent = '이미지 크기는 10MB 이하로 줄여주세요.'
+  if (file.size > 8 * 1024 * 1024) {
+    $('#school-quest-status').textContent = '이미지 크기는 8MB 이하로 줄여주세요.'
     return false
   }
   if (schoolProofUrl) URL.revokeObjectURL(schoolProofUrl)
@@ -930,20 +932,32 @@ $('#school-quest-submit').addEventListener('click', async () => {
     formData.append('proof', file)
     const response = await fetch('/api/quests/verify', { method: 'POST', body: formData })
     if (!response.ok) {
-      if (response.status === 404) throw new Error('퀘스트 검증 API를 백엔드에서 연결하면 바로 사용할 수 있어요.')
-      if (response.status === 401) throw new Error('로그인 상태를 확인한 뒤 다시 시도해 주세요.')
-      throw new Error('이미지를 확인하지 못했어요. 완료 화면이 잘 보이게 다시 촬영해 주세요.')
+      const errorBody = await response.json().catch(() => ({}))
+      if (response.status === 401) throw new Error(errorBody.message || '로그인 상태를 확인한 뒤 다시 시도해 주세요.')
+      if (response.status === 409) throw new Error(errorBody.message || '이미 사용한 인증 이미지예요.')
+      if (response.status === 422) throw new Error(errorBody.message || '완료 화면 전체가 보이도록 다시 캡처해 주세요.')
+      if (response.status === 503) throw new Error(errorBody.message || '화면 검사 기능을 잠시 사용할 수 없어요.')
+      throw new Error(errorBody.message || '이미지를 확인하지 못했어요. 완료 화면이 잘 보이게 다시 촬영해 주세요.')
     }
     const result = await response.json()
     if (result.verified === false) throw new Error(result.message || '완료 화면과 일치하지 않아요. 안내된 화면을 다시 확인해 주세요.')
-    const nextGrade = Number(result.grade ?? result.level)
+    const progress = result.progress || {}
+    const nextGrade = Number(progress.finalLevel ?? result.grade ?? result.level)
+    const nextSpecLevel = Number(progress.specLevel)
+    const nextBonusLevel = Number(progress.questBonusLevel)
+    const nextQuestExperience = Number(progress.questExperience)
+    if (Number.isFinite(nextSpecLevel)) profile.specLevel = nextSpecLevel
+    if (Number.isFinite(nextBonusLevel)) profile.questBonusLevel = nextBonusLevel
+    if (Number.isFinite(nextQuestExperience)) profile.questExperience = nextQuestExperience
     if (Number.isFinite(nextGrade) && nextGrade > 0) {
       profile.grade = nextGrade
       $('#grade').textContent = nextGrade
       renderSkills()
     }
-    $('#school-quest-status').textContent = result.message || '퀘스트 완료! 레벨 보상이 지급됐어요.'
-    notify('학교 퀘스트를 완료했어요!')
+    $('#school-quest-status').textContent = result.alreadyCompleted
+      ? '이미 완료한 퀘스트예요. 기존 레벨 보상을 유지합니다.'
+      : '퀘스트 완료! 레벨이 2 올랐어요.'
+    notify(result.alreadyCompleted ? '이미 완료한 학교 퀘스트예요.' : '학교 퀘스트 완료! 레벨 +2')
   } catch (error) {
     $('#school-quest-status').textContent = error.message
   } finally {

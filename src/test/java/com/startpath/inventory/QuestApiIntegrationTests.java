@@ -53,27 +53,27 @@ class QuestApiIntegrationTests {
 
         mvc.perform(multipart("/api/quests/verify").file(proof).param("questType", "resume").with(authentication(login)))
             .andExpect(status().isOk()).andExpect(jsonPath("$.verified").value(true))
-            .andExpect(jsonPath("$.alreadyCompleted").value(false)).andExpect(jsonPath("$.rewardExperience").value(100))
-            .andExpect(jsonPath("$.progress.specLevel").value(4)).andExpect(jsonPath("$.progress.finalLevel").value(5));
+            .andExpect(jsonPath("$.alreadyCompleted").value(false)).andExpect(jsonPath("$.rewardExperience").value(200))
+            .andExpect(jsonPath("$.progress.specLevel").value(4)).andExpect(jsonPath("$.progress.finalLevel").value(6));
 
         mvc.perform(multipart("/api/quests/verify").file(proof).param("questType", "resume").with(authentication(login)))
             .andExpect(status().isOk()).andExpect(jsonPath("$.alreadyCompleted").value(true))
-            .andExpect(jsonPath("$.rewardExperience").value(0)).andExpect(jsonPath("$.progress.questExperience").value(100));
+            .andExpect(jsonPath("$.rewardExperience").value(0)).andExpect(jsonPath("$.progress.questExperience").value(200));
 
         mvc.perform(get("/api/quests").with(authentication(login)))
             .andExpect(status().isOk()).andExpect(jsonPath("$.completions.length()").value(1))
-            .andExpect(jsonPath("$.finalLevel").value(5));
+            .andExpect(jsonPath("$.finalLevel").value(6));
 
         mvc.perform(get("/api/profile").with(authentication(login)))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.grade").value(5))
-            .andExpect(jsonPath("$.specLevel").value(4)).andExpect(jsonPath("$.questBonusLevel").value(1));
+            .andExpect(status().isOk()).andExpect(jsonPath("$.grade").value(6))
+            .andExpect(jsonPath("$.specLevel").value(4)).andExpect(jsonPath("$.questBonusLevel").value(2));
 
         mvc.perform(put("/api/profile").with(authentication(login)).contentType(MediaType.APPLICATION_JSON).content("""
             {"name":"퀘스트 테스터","characterKey":"character-1","grade":5,"goals":"","items":[
               {"type":"CUSTOM","title":"프로젝트","icon":"badge","enhancement":3,"content":"프로젝트 3건","slotOrder":5}
             ]}
             """)).andExpect(status().isOk())
-            .andExpect(jsonPath("$.grade").value(5))
+            .andExpect(jsonPath("$.grade").value(6))
             .andExpect(jsonPath("$.specLevel").value(4));
     }
 

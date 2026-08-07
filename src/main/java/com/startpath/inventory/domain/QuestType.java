@@ -3,9 +3,9 @@ package com.startpath.inventory.domain;
 import java.util.Arrays;
 
 public enum QuestType {
-    RESUME("resume", 100),
-    JOB_SEARCH("job-search", 100),
-    MOCK_INTERVIEW("mock-interview", 100);
+    RESUME("resume", 200),
+    JOB_SEARCH("job-search", 200),
+    MOCK_INTERVIEW("mock-interview", 200);
 
     private final String apiValue;
     private final int rewardExperience;
